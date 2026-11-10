@@ -1,0 +1,9 @@
+[deps]
+CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+ElasticWaveFD = "c544a29f-1f5e-4c50-abbd-d775a2cb917f"
+
+[sources]
+ElasticWaveFD = {path = ".."}
+
+[compat]
+CairoMakie = "0.15.17"
