@@ -1,5 +1,8 @@
 module ElasticWaveFD
 
-# Write your package code here.
+export simulate, U_exact
+
+include("analytic.jl")
+include("simulate.jl")
 
 end
