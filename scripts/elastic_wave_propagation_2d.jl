@@ -52,10 +52,14 @@ K = fill(ρ0 * vp^2 - 4 / 3 * ρ0 * vs^2, nx, ny)
 ρx = zeros(nx-1, ny)
 ρy = zeros(nx, ny-1)
 Gv = zeros(nx-1, ny-1)
-# @. ρx = ...
-# @. ρy = ...
-# hint: harmonic average of the four neighbouring cell centres
-# @. Gv = ...
+@. ρx = 0.5 * (ρ[1:(end - 1), :] + ρ[2:end, :])
+@. ρy = 0.5 * (ρ[:, 1:(end - 1)] + ρ[:, 2:end])
+@. Gv = 4 / (
+    1 / G[1:(end - 1), 1:(end - 1)] +
+    1 / G[2:end, 1:(end - 1)] +
+    1 / G[1:(end - 1), 2:end] +
+    1 / G[2:end, 2:end]
+)
 # initial conditions: gradient and curl of the potentials, velocities are zero
 @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
         ((xv - xs)^2 + (yc' - ys)^2 + ε^2)^(5 / 2)
