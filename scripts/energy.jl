@@ -43,9 +43,11 @@ lines!(ax1, t, E; label = "total", color = :black)
 axislegend(ax1; position = :rc)
 ax2 = Axis(fig[1, 2]; xlabel = "t", ylabel = "(E - E₀) / E₀", title = "Total energy")
 for nx in nxs
-    t, E, _, _ = results[nx]
-    lines!(ax2, t, (E .- E[1]) ./ E[1]; label = "nx = $nx")
+    ti, Ei, _, _ = results[nx]
+    lines!(ax2, ti, (Ei .- Ei[1]) ./ Ei[1]; label = "nx = $nx")
 end
 axislegend(ax2; position = :rb)
 display(fig)
-save("energy.png", fig)
+results_dir = joinpath(@__DIR__, "..", "results")
+mkpath(results_dir)
+save(joinpath(results_dir, "energy.png"), fig)

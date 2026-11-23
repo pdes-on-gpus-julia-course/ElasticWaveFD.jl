@@ -31,4 +31,6 @@ lines!(ax, dxs, L2_errx[end] .* (dxs ./ dxs[end]) .^ 2; color = :black, linestyl
     label = "O(Δx²)")
 axislegend(ax; position = :rb)
 display(fig)
-save("convergence.png", fig)
+results_dir = joinpath(@__DIR__, "..", "results")
+mkpath(results_dir)
+save(joinpath(results_dir, "convergence.png"), fig)

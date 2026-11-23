@@ -45,7 +45,9 @@ function visualize_point_pulse(p; nvis = 10)
     # relative L2 error of the seismograms
     @printf("Ux at the receiver: relative error = %1.3e\n", err.L2_errx)
     @printf("Uy at the receiver: relative error = %1.3e\n", err.L2_erry)
-    save("elastic_wave_propagation_2d.mp4", anim)
+    results_dir = joinpath(@__DIR__, "..", "results")
+    mkpath(results_dir)
+    save(joinpath(results_dir, "elastic_wave_propagation_2d.mp4"), anim)
     return err
 end
 
