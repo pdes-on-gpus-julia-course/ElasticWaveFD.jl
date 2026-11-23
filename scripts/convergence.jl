@@ -7,7 +7,7 @@ dxs = zeros(length(nxs))
 
 @printf("%6s %8s %12s %8s %8s %12s %8s %8s\n",
     "nx", "dx", "err Ux", "ratio", "order", "err Uy", "ratio", "order")
-    
+
 for (i, nx) in enumerate(nxs)
     p = setup_point_pulse(nx)
     r = run_point_pulse(p)

@@ -72,8 +72,8 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     Uxr[1] = Ux[ixr, iyr]
     Uyr[1] = Uy[ixr, iyr]
 
-    return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv, Uxr, Uyr, Uxe, Uye, 
-              ixr, iyr, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
+    return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv, Uxr, Uyr, Uxe, Uye,
+        ixr, iyr, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
 end
 
 """

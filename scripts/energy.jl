@@ -12,7 +12,10 @@ function energy_history(nx; ttot = 50.0)
     t, E, Ek, Ep = [0.0], [e0.E], [e0.Ek], [e0.Ep]
     run_point_pulse(p; nout = 1, callback = (it, ti) -> begin
         e = energy(p)
-        push!(t, ti); push!(E, e.E); push!(Ek, e.Ek); push!(Ep, e.Ep)
+        push!(t, ti)
+        push!(E, e.E)
+        push!(Ek, e.Ek)
+        push!(Ep, e.Ep)
     end)
     return t, E, Ek, Ep
 end

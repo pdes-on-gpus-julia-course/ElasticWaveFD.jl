@@ -24,7 +24,8 @@ histories = []   # (t, ‖∇⋅U‖, ‖∇×U‖) at nx = 256, for the plot
 
 for (j, c) in enumerate(cases)
     println("\n", c.name, ": max over time of ‖∇⋅U‖ and ‖∇×U‖")
-    @printf("%6s %12s %12s %8s %18s\n", "nx", "max‖∇⋅U‖", "max‖∇×U‖", "order", "max|Uy|/max|Ux|")
+    @printf("%6s %12s %12s %8s %18s\n", "nx", "max‖∇⋅U‖", "max‖∇×U‖", "order",
+        "max|Uy|/max|Ux|")
     for (i, nx) in enumerate(nxs)
         p = setup_point_pulse(nx; c.kw...)
         t, nd, nr = norm_history(p)

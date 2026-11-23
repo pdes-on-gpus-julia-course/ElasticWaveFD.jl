@@ -2,7 +2,8 @@ module ElasticWaveFD
 
 using LinearAlgebra
 
-export simulate, U_exact, setup_point_pulse, run_point_pulse, divergence, curl, norm_L2, energy
+export simulate, U_exact, setup_point_pulse, run_point_pulse, divergence, curl, norm_L2,
+       energy
 
 include("analytic.jl")
 include("simulate.jl")
