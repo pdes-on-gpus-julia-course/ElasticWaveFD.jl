@@ -1,19 +1,21 @@
 """
-    setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0)
+    setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0,
+                      Aφ = 0.15, Aψ = 0.15)
 
 Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
 material properties, initial displacement and the exact seismograms at the receiver.
+`Aφ` and `Aψ` are the amplitudes of the P and S potentials; set one of them to zero for a
+pure S or pure P source.
 
 Returns a named tuple holding all arrays and parameters, to be passed to the simulation.
 """
-function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0)
+function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0,
+        Aφ = 0.15, Aψ = 0.15)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     ρ0 = 1.0
     vp = 1.0
     vs = vp / sqrt(3)
     # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
-    Aφ = 0.15            # P-potential amplitude
-    Aψ = 0.15            # S-potential amplitude
     ε = 0.3             # pulse width
     xs = -1.5            # source position
     ys = 0.0

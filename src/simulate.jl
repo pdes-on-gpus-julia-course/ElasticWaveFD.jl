@@ -38,7 +38,7 @@ Advance the fields in place for `nt` steps of `Δt`, recording the receiver seis
         # record seismograms
         Uxr[it + 1] = Ux[ixr, iyr]
         Uyr[it + 1] = Uy[ixr, iyr]
-        # update figures
+        # callback function every nout steps (e.g. visualisation) and after the last step
         if it % nout == 0 || it == nt
             callback(it, t)
         end
