@@ -30,9 +30,9 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
     nt = ceil(Int, ttot / Δt)
     Δt = ttot / nt
-    # receiver: Ux on the x-face and Uy on the y-face closest to (xr, yr)
-    ixr = round(Int, (xr + lx / 2) / dx) + 1
-    iyr = round(Int, (yr + ly / 2) / dy) + 1
+    # receiver: stencil for the bilinear interpolation to get values at the exact receiver position (xr, yr) from the grid values
+    rx = receiver_stencil(xv, yc, xr, yr)
+    ry = receiver_stencil(xc, yv, xr, yr)
     # initialisation
     Ux = zeros(nx+1, ny)     # x-displacement, zero on the left and right boundaries
     Uy = zeros(nx, ny+1)     # y-displacement, zero on the bottom and top boundaries
@@ -67,13 +67,13 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     tr = LinRange(0, ttot, nt + 1)
     Uxr = fill(NaN, nt + 1)
     Uyr = fill(NaN, nt + 1)
-    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xv[ixr], yc[iyr], t)[1] for t in tr]
-    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xc[ixr], yv[iyr], t)[2] for t in tr]
-    Uxr[1] = Ux[ixr, iyr]
-    Uyr[1] = Uy[ixr, iyr]
+    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[1] for t in tr]
+    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[2] for t in tr]
+    Uxr[1] = bilinear_interp(Ux, rx)
+    Uyr[1] = bilinear_interp(Uy, ry)
 
     return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv, Uxr, Uyr, Uxe, Uye,
-        ixr, iyr, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
+        rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
 end
 
 """
@@ -87,7 +87,7 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 """
 function run_point_pulse(p::NamedTuple; nout = p.nt, callback = (it, t) -> nothing)
     simulate(p.Ux, p.Uy, p.Vx, p.Vy, p.θ, p.σxx, p.σyy, p.τxy, p.K, p.G, p.ρx, p.ρy, p.Gv,
-        p.Uxr, p.Uyr, p.ixr, p.iyr, p.dx, p.dy, p.Δt, p.nt; nout, callback)
+        p.Uxr, p.Uyr, p.rx, p.ry, p.dx, p.dy, p.Δt, p.nt; nout, callback)
     L2_errx = norm(p.Uxr - p.Uxe) / norm(p.Uxe)
     L2_erry = norm(p.Uyr - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)

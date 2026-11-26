@@ -55,3 +55,30 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
     dA = dx * dy
     return (; E = (Ek + Ep) * dA, Ek = Ek * dA, Ep = Ep * dA)
 end
+
+"""
+    receiver_stencil(xg, yg, x, y) -> (i, j, wx, wy)
+
+Indices and weights for bilinear interpolation at `(x, y)` of a field whose values live at the
+uniform coordinates `xg`, `yg`. Indices are clamped so that `i+1`, `j+1` stay in range; outside the
+outermost sample points this becomes linear extrapolation.
+"""
+function receiver_stencil(xg, yg, x, y)
+    # compute the corresponding grid coordinates
+    sx = (x - first(xg)) / step(xg)
+    sy = (y - first(yg)) / step(yg)
+    # get the lower-left corner of the interpolation stencil
+    i = clamp(floor(Int, sx) + 1, 1, length(xg) - 1)
+    j = clamp(floor(Int, sy) + 1, 1, length(yg) - 1)
+    return (i, j, sx - (i - 1), sy - (j - 1))
+end
+
+"""
+    bilinear_interp(A, (i, j, wx, wy))
+
+Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref).
+"""
+function bilinear_interp(A, (i, j, wx, wy))
+    return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
+           (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
+end
