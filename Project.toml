@@ -3,9 +3,6 @@ uuid = "c544a29f-1f5e-4c50-abbd-d775a2cb917f"
 version = "0.0.1"
 authors = ["Philipp Obrist <pobrist@student.ethz.ch> and Daniel Stalder <dstalder@student.ethz.ch>"]
 
-[workspace]
-projects = ["test"]
-
 [deps]
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 ParallelStencil = "94395366-693c-11ea-3b26-d9b7aac5d958"
