@@ -7,8 +7,8 @@ authors = ["Philipp Obrist <pobrist@student.ethz.ch> and Daniel Stalder <dstalde
 projects = ["test"]
 
 [deps]
-ParallelStencil = "94395366-693c-11ea-3b26-d9b7aac5d958"
+LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [compat]
-ParallelStencil = "0.17.2"
+LinearAlgebra = "1.12.0"
 julia = "1.12"
