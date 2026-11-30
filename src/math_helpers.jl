@@ -38,21 +38,22 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
   `½[Kθ² + 2G(εxx² + εyy² - θ²/3)]` in the cell centres plus `½ G γ²` in the interior vertices,
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
-  It is only meaningful inside a callback (before the first step the stored stresses are zero).
 """
 @views function energy(p)
-    (; Ux, Uy, Vx, Vy, σxx, σyy, τxy, K, G, Gv, ρx, ρy, dx, dy) = p
+    (; Ux, Uy, Vx, Vy, K, G, Gv, _ρx, _ρy, _dx, _dy) = p
+    ρx = 1.0 ./ _ρx
+    ρy = 1.0 ./ _ρy
     # kinetic energy
     Ek = 0.5 * (sum(ρx .* Vx[2:(end - 1), :] .^ 2) + sum(ρy .* Vy[:, 2:(end - 1)] .^ 2))
     # strains of the current displacement
-    εxx = (Ux[2:end, :] .- Ux[1:(end - 1), :]) ./ dx
-    εyy = (Uy[:, 2:end] .- Uy[:, 1:(end - 1)]) ./ dy
+    εxx = (Ux[2:end, :] .- Ux[1:(end - 1), :]) .* _dx
+    εyy = (Uy[:, 2:end] .- Uy[:, 1:(end - 1)]) .* _dy
     θ = εxx .+ εyy
-    γ = (Ux[2:(end - 1), 2:end] .- Ux[2:(end - 1), 1:(end - 1)]) ./ dy .+
-        (Uy[2:end, 2:(end - 1)] .- Uy[1:(end - 1), 2:(end - 1)]) ./ dx
+    γ = (Ux[2:(end - 1), 2:end] .- Ux[2:(end - 1), 1:(end - 1)]) .* _dy .+
+        (Uy[2:end, 2:(end - 1)] .- Uy[1:(end - 1), 2:(end - 1)]) .* _dx
     # elastic energy
     Ep = 0.5 * (sum(@. K * θ^2 + 2G * (εxx^2 + εyy^2 - θ^2 / 3)) + sum(@. Gv * γ^2))
-    dA = dx * dy
+    dA = 1.0 / (_dx * _dy)
     return (; E = (Ek + Ep) * dA, Ek = Ek * dA, Ep = Ep * dA)
 end
 

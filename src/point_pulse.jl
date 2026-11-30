@@ -46,6 +46,7 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     ρ = fill(ρ0, nx, ny)
     G = fill(ρ0 * vs^2, nx, ny)
     K = fill(ρ0 * vp^2 - 4 / 3 * ρ0 * vs^2, nx, ny)
+    λ = K .- 2 / 3 * G
     # densities on the interior faces (arithmetic average), shear modulus in the interior vertices (harmonic average)
     ρx = zeros(nx-1, ny)
     ρy = zeros(nx, ny-1)
@@ -58,6 +59,11 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
         1 / G[1:(end - 1), 2:end] +
         1 / G[2:end, 2:end]
     )
+    # inverse values
+    _dx = 1.0 / dx
+    _dy = 1.0 / dy
+    _ρx = 1.0 ./ ρx
+    _ρy = 1.0 ./ ρy
     # initial conditions: gradient and curl of the potentials, velocities are zero
     @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
             ((xv - xs)^2 + (yc' - ys)^2 + ε^2)^(5 / 2)
@@ -72,8 +78,8 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     Uxr[1] = bilinear_interp(Ux, rx)
     Uyr[1] = bilinear_interp(Uy, ry)
 
-    return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv, Uxr, Uyr, Uxe, Uye,
-        rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
+    return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, λ, _ρx, _ρy, Gv, Uxr, Uyr, Uxe, Uye,
+        rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, _dx, _dy, Δt, nt)
 end
 
 """
@@ -86,8 +92,8 @@ with respect to the exact solution. `callback(it, t)` is called every `nout` ste
 visualisation. The second form sets up and runs in one call (`kwargs` go to the setup).
 """
 function run_point_pulse(p::NamedTuple; nout = p.nt, callback = (it, t) -> nothing)
-    simulate(p.Ux, p.Uy, p.Vx, p.Vy, p.θ, p.σxx, p.σyy, p.τxy, p.K, p.G, p.ρx, p.ρy, p.Gv,
-        p.Uxr, p.Uyr, p.rx, p.ry, p.dx, p.dy, p.Δt, p.nt; nout, callback)
+    simulate(p.Ux, p.Uy, p.Vx, p.Vy, p.σxx, p.σyy, p.τxy, p.G, p.λ, p._ρx, p._ρy, p.Gv,
+        p.Uxr, p.Uyr, p.rx, p.ry, p._dx, p._dy, p.Δt, p.nt; nout, callback)
     L2_errx = norm(p.Uxr - p.Uxe) / norm(p.Uxe)
     L2_erry = norm(p.Uyr - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)
