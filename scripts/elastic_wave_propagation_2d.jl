@@ -16,7 +16,8 @@ function visualize_point_pulse(s, m, p; nvis = 10)
         Axis(fig[2, 1][1, 1]; aspect = DataAspect(), title = "Uy"),
         Axis(fig[1, 2]; title = "Ux at the receiver"),
         Axis(fig[2, 2]; title = "Uy at the receiver", xlabel = "t"))
-    plt = (heatmap!(ax[1], p.xv, p.yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
+    plt = (
+        heatmap!(ax[1], p.xv, p.yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
         heatmap!(ax[2], p.xc, p.yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
         lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
         lines!(ax[4], p.tr, p.Uyr; label = "numerical"))

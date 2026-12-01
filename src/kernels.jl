@@ -1,6 +1,5 @@
-# Included into one module per backend after its `@init_parallel_stencil`, with `step!`
-# imported and `State`, `Material` in scope: adds `step!` for fields stored as that backend's
-# `Data.Array`.
+# Included into one module per backend after its `@init_parallel_stencil`, with `ElasticWaveFD`,
+# `State` and `Material` in scope: adds `step!` for fields stored as that backend's `Data.Array`.
 
 # copies a CPU array, or every array of a `State` or `Material`, to this backend's Data.Array
 to_device(A::AbstractArray) = Data.Array(A)
@@ -53,7 +52,8 @@ end
     return
 end
 
-function step!(s::State{<:Data.Array}, m::Material{<:Data.Array}, dx, dy, Δt, ΔtV)
+function ElasticWaveFD.step!(
+        s::State{<:Data.Array}, m::Material{<:Data.Array}, dx, dy, Δt, ΔtV)
     (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy) = s
     (; K, G, ρx, ρy, Gv) = m
     _dx, _dy = 1 / dx, 1 / dy
