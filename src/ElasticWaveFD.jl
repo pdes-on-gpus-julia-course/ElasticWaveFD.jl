@@ -3,8 +3,9 @@ module ElasticWaveFD
 using LinearAlgebra
 
 export State, Material, simulate, U_exact, setup_point_pulse, run_point_pulse, divergence,
-       curl, norm_L2, energy
+       curl, norm_L2, energy, ThreadsCPU, CUDAGPU, ROCmGPU
 
+include("backends.jl")
 include("fields.jl")
 include("math_helpers.jl")
 include("analytic.jl")

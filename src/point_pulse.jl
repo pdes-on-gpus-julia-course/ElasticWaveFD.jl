@@ -1,5 +1,5 @@
 """
-    setup_point_pulse(backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0,
+    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0,
                       ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
 
 Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
@@ -12,8 +12,8 @@ updates and reads, on `backend`, and a named tuple `p` of what stays on the host
 traces `Uxr`, `Uyr` and stencils `rx`, `ry`, the exact traces `Uxe`, `Uye` at times `tr`, the grid
 coordinates and the scalars.
 """
-function setup_point_pulse(backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0,
-        ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5,
+        yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     ρ0 = 1.0
     vp = 1.0
@@ -36,9 +36,9 @@ function setup_point_pulse(backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, y
     # receiver: stencil for the bilinear interpolation to get values at the exact receiver position (xr, yr) from the grid values
     rx = receiver_stencil(xv, yc, xr, yr)
     ry = receiver_stencil(xc, yv, xr, yr)
-    # fields and homogeneous medium
-    s = State(nx, ny)
-    m = Material(fill(ρ0, nx, ny), vp, vs)
+    # fields and homogeneous medium, on `backend`
+    s = State(backend, nx, ny)
+    m = Material(backend, nx, ny, ρ0, vp, vs)
     (; Ux, Uy) = s
     # initial conditions: gradient and curl of the potentials, velocities are zero
     @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
@@ -55,12 +55,12 @@ function setup_point_pulse(backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, y
     Uyr[1] = bilinear_interp(Uy, ry)
 
     p = (; Uxr, Uyr, Uxe, Uye, rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
-    return backend.to_device(s), backend.to_device(m), p
+    return s, m, p
 end
 
 """
     run_point_pulse(s, m, p; nout = p.nt, callback = (it, t) -> nothing) -> (; L2_errx, L2_erry)
-    run_point_pulse(backend, nx, ny = nx; kwargs...) -> (; L2_errx, L2_erry)
+    run_point_pulse(backend::Backend, nx, ny = nx; kwargs...) -> (; L2_errx, L2_erry)
 
 Advance the point pulse set up by [`setup_point_pulse`](@ref) to `ttot`, updating `s` and the
 traces in `p` in place, and return the relative L2 errors of the receiver seismograms `Ux` and `Uy`
@@ -75,6 +75,6 @@ function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
     return (; L2_errx, L2_erry)
 end
 
-function run_point_pulse(backend, nx::Integer, ny::Integer = nx; kwargs...)
+function run_point_pulse(backend::Backend, nx::Integer, ny::Integer = nx; kwargs...)
     return run_point_pulse(setup_point_pulse(backend, nx, ny; kwargs...)...)
 end

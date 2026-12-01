@@ -1,9 +1,10 @@
 """
-    State(nx, ny)
+    State(backend::Backend, nx, ny)
 
-Fields of an `nx × ny` grid, zero: displacements `Ux`, `Uy` and velocities `Vx`, `Vy` on the
-domain faces, volumetric strain `θ` and normal stresses `σxx`, `σyy` in the cell centres, shear 
-stress `τxy` on the vertices, where it stays zero on the boundary (free slip).
+Fields of an `nx × ny` grid, zero, allocated on `backend`: displacements `Ux`, `Uy` and
+velocities `Vx`, `Vy` on the domain faces, volumetric strain `θ` and normal stresses `σxx`,
+`σyy` in the cell centres, shear stress `τxy` on the vertices, where it stays zero on the
+boundary (free slip).
 """
 struct State{A <: AbstractMatrix}
     Ux::A
@@ -16,25 +17,15 @@ struct State{A <: AbstractMatrix}
     τxy::A
 end
 
-function State(nx::Integer, ny::Integer)
-    return State(
-        zeros(nx + 1, ny), # x-faces
-        zeros(nx, ny + 1), # y-faces
-        zeros(nx + 1, ny), # x-faces
-        zeros(nx, ny + 1), # y-faces
-        zeros(nx, ny), # centres
-        zeros(nx, ny), # centres
-        zeros(nx, ny), # centres
-        zeros(nx + 1, ny + 1) # vertices
-    )
-end
-
 """
     Material(ρ, vp, vs)
+    Material(backend::Backend, nx, ny, ρ0, vp, vs)
 
 Elastic properties on the staggered grid from the cell-centre density `ρ` and wave speeds `vp`,
 `vs`: `G = ρvs²` and `K = ρvp² - 4G/3` in the centres, `ρ` averaged arithmetically onto the
-interior faces (`ρx`, `ρy`) and `G` harmonically onto the interior vertices (`Gv`).
+interior faces (`ρx`, `ρy`) and `G` harmonically onto the interior vertices (`Gv`). 
+The second constructor is for a homogeneous medium (scalar `ρ0`, `vp`, `vs`) on an `nx × ny` 
+grid on `backend`.
 """
 struct Material{A <: AbstractMatrix}
     K::A

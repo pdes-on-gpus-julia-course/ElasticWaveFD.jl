@@ -2,7 +2,7 @@ using ElasticWaveFD
 using Test
 
 # fallback if this test is called directly
-@isdefined(backend) || (const backend = ElasticWaveFD.ThreadsBackend)
+@isdefined(backend) || (const backend = ThreadsCPU())
 
 """
     max_norms(nx; kw...) -> (max‖∇⋅U‖, max‖∇×U‖, p)

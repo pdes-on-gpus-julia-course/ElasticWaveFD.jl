@@ -1,15 +1,6 @@
 # Included into one module per backend after its `@init_parallel_stencil`, with `ElasticWaveFD`,
 # `State` and `Material` in scope: adds `step!` for fields stored as that backend's `Data.Array`.
 
-# copies a CPU array, or every array of a `State` or `Material`, to this backend's Data.Array
-to_device(A::AbstractArray) = Data.Array(A)
-function to_device(s::State)
-    return State((to_device(getfield(s, f)) for f in fieldnames(State))...)
-end
-function to_device(m::Material)
-    return Material((to_device(getfield(m, f)) for f in fieldnames(Material))...)
-end
-
 @parallel_indices (ix, iy) function normal_stress!(θ, σxx, σyy, Ux, Uy, K, G, _dx, _dy)
     θ[ix, iy] = (Ux[ix + 1, iy] - Ux[ix, iy]) * _dx +
                 (Uy[ix, iy + 1] - Uy[ix, iy]) * _dy
