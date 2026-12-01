@@ -78,7 +78,13 @@ end
 
 Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref).
 """
-function bilinear_interp(A, (i, j, wx, wy))
+# CPU Version
+function bilinear_interp(A::Array, (i, j, wx, wy))
     return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
            (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
+end
+
+# GPU Version: copy the 2×2 block to CPU and interpolate there
+function bilinear_interp(A::AbstractArray, s)
+    bilinear_interp(Array(A[s[1]:(s[1] + 1), s[2]:(s[2] + 1)]), (1, 1, s[3], s[4]))
 end

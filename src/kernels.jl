@@ -1,6 +1,9 @@
 # Included into one module per backend after its `@init_parallel_stencil`, with `step!` imported:
 # adds `step!` for fields stored as that backend's `Data.Array`.
 
+# copies a CPU array to this backend's Data.Array
+to_device(A::AbstractArray) = Data.Array(A)
+
 @parallel_indices (ix, iy) function normal_stress!(θ, σxx, σyy, Ux, Uy, K, G, _dx, _dy)
     θ[ix, iy] = (Ux[ix + 1, iy] - Ux[ix, iy]) * _dx +
                 (Uy[ix, iy + 1] - Uy[ix, iy]) * _dy
