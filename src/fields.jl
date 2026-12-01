@@ -23,8 +23,8 @@ end
 
 Elastic properties on the staggered grid from the cell-centre density `ρ` and wave speeds `vp`,
 `vs`: `G = ρvs²` and `K = ρvp² - 4G/3` in the centres, `ρ` averaged arithmetically onto the
-interior faces (`ρx`, `ρy`) and `G` harmonically onto the interior vertices (`Gv`). 
-The second constructor is for a homogeneous medium (scalar `ρ0`, `vp`, `vs`) on an `nx × ny` 
+interior faces (`ρx`, `ρy`) and `G` harmonically onto the interior vertices (`Gv`).
+The second constructor is for a homogeneous medium (scalar `ρ0`, `vp`, `vs`) on an `nx × ny`
 grid on `backend`.
 """
 struct Material{A <: AbstractMatrix}
