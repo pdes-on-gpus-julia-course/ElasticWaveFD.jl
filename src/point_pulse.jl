@@ -40,6 +40,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr
     s = State(backend, nx, ny)
     m = Material(backend, nx, ny, ρ0, vp, vs)
     (; Ux, Uy) = s
+
     # initial conditions: gradient and curl of the potentials, velocities are zero
     @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
             ((xv - xs)^2 + (yc' - ys)^2 + ε^2)^(5 / 2)

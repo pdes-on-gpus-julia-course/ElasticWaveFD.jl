@@ -9,11 +9,12 @@ Index 1 is the initial state (at rest, all energy elastic).
 """
 function energy_history(nx; ttot = 50.0)
     s, m, p = setup_point_pulse(backend, nx; ttot)
-    e0 = energy(s, m, p.dx, p.dy)
+    _dx, _dy = 1.0 / p.dx, 1.0 / p.dy
+    e0 = energy(s, m, _dx, _dy)
     t, E, Ek, Ep = [0.0], [e0.E], [e0.Ek], [e0.Ep]
     run_point_pulse(
         s, m, p; nout = 1, callback = (it, ti) -> begin
-            e = energy(s, m, p.dx, p.dy)
+            e = energy(s, m, _dx, _dy)
             push!(t, ti)
             push!(E, e.E)
             push!(Ek, e.Ek)
