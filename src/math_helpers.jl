@@ -29,9 +29,9 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
 
 """
-    energy(p) -> (; E, Ek, Ep)
+    energy(s::State, m::Material, _dx, _dy) -> (; E, Ek, Ep)
 
-Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by `setup_point_pulse`).
+Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
 
 - `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces.
 - `Ep`: elastic energy `½ σ:ε` of the current displacement `U`. With Hooke's law this is
@@ -39,10 +39,9 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(p)
-    (; Ux, Uy, Vx, Vy, K, G, Gv, _ρx, _ρy, _dx, _dy) = p
-    ρx = 1.0 ./ _ρx
-    ρy = 1.0 ./ _ρy
+@views function energy(s::State, m::Material, _dx, _dy)
+    (; Ux, Uy, Vx, Vy) = s
+    (; K, G, Gv, ρx, ρy) = m
     # kinetic energy
     Ek = 0.5 * (sum(ρx .* Vx[2:(end - 1), :] .^ 2) + sum(ρy .* Vy[:, 2:(end - 1)] .^ 2))
     # strains of the current displacement
@@ -79,7 +78,13 @@ end
 
 Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref).
 """
-function bilinear_interp(A, (i, j, wx, wy))
+# CPU Version
+function bilinear_interp(A::Array, (i, j, wx, wy))
     return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
            (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
+end
+
+# GPU Version: copy the 2×2 block to CPU and interpolate there
+function bilinear_interp(A::AbstractArray, s)
+    bilinear_interp(Array(A[s[1]:(s[1] + 1), s[2]:(s[2] + 1)]), (1, 1, s[3], s[4]))
 end

@@ -1,6 +1,9 @@
 using ElasticWaveFD
 using Test
 
+# fallback if this test is called directly
+@isdefined(BACKEND) || (const BACKEND = ElasticWaveFD.ThreadsBackend)
+
 # Reference test: compare a run on a 256 × 256 grid with values from the original template version
 @testset "Reference solution (nx = 256)" begin
     # max|Ux|, max|Uy| over the whole domain every 10 steps and after the last step (it = 349)
@@ -22,11 +25,11 @@ using Test
     # because the reference values have only 3 decimals
     tol = 6e-4
 
-    p = setup_point_pulse(256)
+    s, m, p = setup_point_pulse(256; backend = BACKEND)
     @test p.nt == 349
     got = Dict{Int, Tuple{Float64, Float64}}()
-    err = run_point_pulse(p; nout = 10,
-        callback = (it, t) -> (got[it] = (maximum(abs, p.Ux), maximum(abs, p.Uy))))
+    err = run_point_pulse(s, m, p; nout = 10,
+        callback = (it, t) -> (got[it] = (maximum(abs, s.Ux), maximum(abs, s.Uy))))
 
     @test sort(collect(keys(got))) == sort(collect(keys(ref)))
     for it in sort(collect(keys(ref)))

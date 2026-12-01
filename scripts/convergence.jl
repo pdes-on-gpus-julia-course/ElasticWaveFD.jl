@@ -1,3 +1,4 @@
+include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
 nxs = [2^i for i in 5:10]
@@ -9,8 +10,8 @@ dxs = zeros(length(nxs))
     "nx", "dx", "err Ux", "ratio", "order", "err Uy", "ratio", "order")
 
 for (i, nx) in enumerate(nxs)
-    p = setup_point_pulse(nx)
-    r = run_point_pulse(p)
+    s, m, p = setup_point_pulse(nx; backend)
+    r = run_point_pulse(s, m, p)
     L2_errx[i], L2_erry[i], dxs[i] = r.L2_errx, r.L2_erry, p.dx
     if i == 1
         @printf("%6d %8.4f %12.3e %8s %8s %12.3e %8s %8s\n",
@@ -30,7 +31,7 @@ scatterlines!(ax, dxs, L2_erry; label = "Uy (S wave)")
 lines!(ax, dxs, L2_errx[end] .* (dxs ./ dxs[end]) .^ 2; color = :black, linestyle = :dash,
     label = "O(Δx²)")
 axislegend(ax; position = :rb)
-display(fig)
+isinteractive() && display(fig)
 results_dir = joinpath(@__DIR__, "..", "results")
 mkpath(results_dir)
 save(joinpath(results_dir, "convergence.png"), fig)

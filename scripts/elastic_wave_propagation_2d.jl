@@ -1,13 +1,14 @@
+include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
 """
-    visualize_point_pulse(p; nvis = 10)
+    visualize_point_pulse(s, m, p; nvis = 10)
 
 Run the point pulse set up by `setup_point_pulse`, showing the displacement fields and the
 receiver seismograms (numerical vs. exact) every `nvis` steps and saving them to a file.
 Returns the relative L2 errors `(; L2_errx, L2_erry)`.
 """
-function visualize_point_pulse(p; nvis = 10)
+function visualize_point_pulse(s, m, p; nvis = 10)
     Ua = 1.1 * max(maximum(abs, p.Uxe), maximum(abs, p.Uye))
 
     fig = Figure(size = (1000, 800))
@@ -15,8 +16,9 @@ function visualize_point_pulse(p; nvis = 10)
         Axis(fig[2, 1][1, 1]; aspect = DataAspect(), title = "Uy"),
         Axis(fig[1, 2]; title = "Ux at the receiver"),
         Axis(fig[2, 2]; title = "Uy at the receiver", xlabel = "t"))
-    plt = (heatmap!(ax[1], p.xv, p.yc, p.Ux; colormap = :vik, colorrange = (-Ua, Ua)),
-        heatmap!(ax[2], p.xc, p.yv, p.Uy; colormap = :vik, colorrange = (-Ua, Ua)),
+    plt = (
+        heatmap!(ax[1], p.xv, p.yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[2], p.xc, p.yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
         lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
         lines!(ax[4], p.tr, p.Uyr; label = "numerical"))
     for i in 1:2
@@ -33,14 +35,14 @@ function visualize_point_pulse(p; nvis = 10)
     # make animation
     anim = VideoStream(fig)
 
-    err = run_point_pulse(p; nout = nvis, callback = (it, t) -> begin
-        plt[1][3] = p.Ux
-        plt[2][3] = p.Uy
-        plt[3][2] = p.Uxr
-        plt[4][2] = p.Uyr
-        display(fig)
-        recordframe!(anim)
-    end)
+    err = run_point_pulse(
+        s, m, p; nout = nvis, callback = (it, t) -> begin
+            plt[1][3] = Array(s.Ux)
+            plt[2][3] = Array(s.Uy)
+            plt[3][2] = p.Uxr
+            plt[4][2] = p.Uyr
+            recordframe!(anim)
+        end)
 
     # relative L2 error of the seismograms
     @printf("Ux at the receiver: relative error = %1.3e\n", err.L2_errx)
@@ -51,4 +53,4 @@ function visualize_point_pulse(p; nvis = 10)
     return err
 end
 
-visualize_point_pulse(setup_point_pulse(256))
+visualize_point_pulse(setup_point_pulse(256; backend)...)
