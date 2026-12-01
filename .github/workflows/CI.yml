@@ -36,3 +36,17 @@ jobs:
       - uses: julia-actions/julia-runtest@v1
         with:
           coverage: false
+  format:
+    name: Formatting
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: '1.12'
+      - name: Install JuliaFormatter
+        run: julia -e 'using Pkg; Pkg.add(name = "JuliaFormatter", version = "2")'
+      - name: Run JuliaFormatter
+        run: julia -e 'using JuliaFormatter; format(["src", "test", "scripts"])'
+      - name: Check that nothing changed
+        run: git diff --exit-code
