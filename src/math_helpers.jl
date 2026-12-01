@@ -38,7 +38,6 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
   `½[Kθ² + 2G(εxx² + εyy² - θ²/3)]` in the cell centres plus `½ G γ²` in the interior vertices,
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
-  It is only meaningful inside a callback (before the first step the stored stresses are zero).
 """
 @views function energy(p)
     (; Ux, Uy, Vx, Vy, σxx, σyy, τxy, K, G, Gv, ρx, ρy, dx, dy) = p

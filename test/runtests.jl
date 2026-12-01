@@ -44,6 +44,11 @@ elseif backend == "AMDGPU"
     import AMDGPU
 end
 
+const BACKEND = backend == "Threads" ? ElasticWaveFD.ThreadsBackend :
+                Base.get_extension(ElasticWaveFD, Symbol("ElasticWaveFD", backend, "Ext"))
+
+isnothing(BACKEND) && error("the $backend extension of ElasticWaveFD did not load")
+
 @testset "ElasticWaveFD.jl ($backend)" begin
     for file in ("test_backend.jl", "aqua.jl", "integration.jl", "reference.jl")
         selected(file) && include(file)

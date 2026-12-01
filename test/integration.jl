@@ -1,6 +1,9 @@
 using ElasticWaveFD
 using Test
 
+# fallback if this test is called directly
+@isdefined(BACKEND) || (const BACKEND = ElasticWaveFD.ThreadsBackend)
+
 """
     max_norms(nx; kw...) -> (max‖∇⋅U‖, max‖∇×U‖, p)
 
@@ -8,7 +11,7 @@ Run the point pulse on an `nx × nx` grid and return the maximum over time of th
 divergence and the curl, plus the final state `p` (for the receiver seismograms).
 """
 function max_norms(nx; kw...)
-    p = setup_point_pulse(nx; kw...)
+    p = setup_point_pulse(nx; backend = BACKEND, kw...)
     ndiv() = norm_L2(divergence(p.Ux, p.Uy, p.dx, p.dy), p.dx, p.dy)
     ncur() = norm_L2(curl(p.Ux, p.Uy, p.dx, p.dy), p.dx, p.dy)
     md, mc = Ref(ndiv()), Ref(ncur())
@@ -20,7 +23,7 @@ end
 @testset "ElasticWaveFD.jl" begin
     @testset "Convergence" begin
         # the L2 errors at the receiver must decrease by a factor of 4 when the grid spacing is halved
-        results = [run_point_pulse(nx) for nx in (256, 512, 1024)]
+        results = [run_point_pulse(nx; backend = BACKEND) for nx in (256, 512, 1024)]
 
         for (coarse, fine) in zip(results[1:(end - 1)], results[2:end])
             @test 3.5 < coarse.L2_errx / fine.L2_errx < 4.5
@@ -63,7 +66,7 @@ end
     end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
-        p = setup_point_pulse(128; ttot = 50.0)
+        p = setup_point_pulse(128; backend = BACKEND, ttot = 50.0)
         E0 = energy(p).E
         E = Float64[]
         run_point_pulse(p; nout = 1, callback = (it, t) -> push!(E, energy(p).E))
