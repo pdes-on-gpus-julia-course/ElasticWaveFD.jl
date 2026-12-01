@@ -2,7 +2,7 @@ using ElasticWaveFD
 using Test
 
 # fallback if this test is called directly
-@isdefined(BACKEND) || (const BACKEND = ElasticWaveFD.ThreadsBackend)
+@isdefined(backend) || (const backend = ElasticWaveFD.ThreadsBackend)
 
 # Reference test: compare a run on a 256 × 256 grid with values from the original template version
 @testset "Reference solution (nx = 256)" begin
@@ -25,7 +25,7 @@ using Test
     # because the reference values have only 3 decimals
     tol = 6e-4
 
-    s, m, p = setup_point_pulse(256; backend = BACKEND)
+    s, m, p = setup_point_pulse(backend, 256)
     @test p.nt == 349
     got = Dict{Int, Tuple{Float64, Float64}}()
     err = run_point_pulse(s, m, p; nout = 10,

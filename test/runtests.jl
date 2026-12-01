@@ -29,27 +29,27 @@ const selection = filter(!startswith("--"), ARGS)
 # the tests can be run with a specific backend using the --backend flag, e.g.
 #   julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'
 
-const backend = options["backend"]
+const backend_option = options["backend"]
 
 function selected(name)
     isempty(selection) || any(a -> occursin(lowercase(a), lowercase(name)), selection)
 end
 
 # Load the backend dependencies if necessary
-if backend == "CUDA"
+if backend_option == "CUDA"
     Pkg.add("CUDA")
     import CUDA
-elseif backend == "AMDGPU"
+elseif backend_option == "AMDGPU"
     Pkg.add("AMDGPU")
     import AMDGPU
 end
 
-const BACKEND = backend == "Threads" ? ElasticWaveFD.ThreadsBackend :
-                Base.get_extension(ElasticWaveFD, Symbol("ElasticWaveFD", backend, "Ext"))
+const backend = backend_option == "Threads" ? ElasticWaveFD.ThreadsBackend :
+                Base.get_extension(ElasticWaveFD, Symbol("ElasticWaveFD", backend_option, "Ext"))
 
-isnothing(BACKEND) && error("the $backend extension of ElasticWaveFD did not load")
+isnothing(backend) && error("the $backend_option extension of ElasticWaveFD did not load")
 
-@testset "ElasticWaveFD.jl ($backend)" begin
+@testset "ElasticWaveFD.jl ($backend_option)" begin
     for file in ("test_backend.jl", "aqua.jl", "integration.jl", "reference.jl")
         selected(file) && include(file)
     end

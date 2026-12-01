@@ -53,4 +53,4 @@ function visualize_point_pulse(s, m, p; nvis = 10)
     return err
 end
 
-visualize_point_pulse(setup_point_pulse(256; backend)...)
+visualize_point_pulse(setup_point_pulse(backend, 256)...)

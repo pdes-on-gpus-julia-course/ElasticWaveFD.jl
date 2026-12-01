@@ -8,7 +8,7 @@ Run the point pulse on an `nx × nx` grid up to `ttot` and record the energies a
 Index 1 is the initial state (at rest, all energy elastic).
 """
 function energy_history(nx; ttot = 50.0)
-    s, m, p = setup_point_pulse(nx; ttot, backend)
+    s, m, p = setup_point_pulse(backend, nx; ttot)
     e0 = energy(s, m, p.dx, p.dy)
     t, E, Ek, Ep = [0.0], [e0.E], [e0.Ek], [e0.Ep]
     run_point_pulse(
