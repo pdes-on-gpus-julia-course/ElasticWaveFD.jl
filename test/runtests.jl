@@ -1,13 +1,56 @@
-using ElasticWaveFD
-using Aqua
+using Pkg
 using Test
+using ElasticWaveFD
+
+const flags = Dict(
+    "backend" => (default = "Threads", allowed = ("Threads", "CUDA", "AMDGPU")),
+)
+
+function parse_flags(args)
+    options = Dict(name => spec.default for (name, spec) in flags)
+    for arg in args
+        m = match(r"^--([^=]+)=(.*)$", arg)
+        isnothing(m) && error("invalid flag $arg; expected --name=value")
+        name, value = m.captures
+        haskey(flags, name) ||
+            error("unknown flag --$name; supported flags are: $(join(keys(flags), ", "))")
+        value in flags[name].allowed ||
+            error("invalid --$name=$value; expected one of $(join(flags[name].allowed, ", "))")
+        options[name] = value
+    end
+    return options
+end
+
+const options = parse_flags(filter(startswith("--"), ARGS))
+const selection = filter(!startswith("--"), ARGS)
 
 # to run only a subset of the tests, pass the names as arguments, e.g.
 #   julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'
-selected(name) = isempty(ARGS) || any(a -> occursin(lowercase(a), lowercase(name)), ARGS)
+# the tests can be run with a specific backend using the --backend flag, e.g.
+#   julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'
 
-@testset "ElasticWaveFD.jl" begin
-    for file in ("aqua.jl", "integration.jl", "reference.jl")
+const backend = options["backend"]
+
+function selected(name)
+    isempty(selection) || any(a -> occursin(lowercase(a), lowercase(name)), selection)
+end
+
+# Load the backend dependencies if necessary
+if backend == "CUDA"
+    Pkg.add("CUDA")
+    import CUDA
+elseif backend == "AMDGPU"
+    Pkg.add("AMDGPU")
+    import AMDGPU
+end
+
+const BACKEND = backend == "Threads" ? ElasticWaveFD.ThreadsBackend :
+                Base.get_extension(ElasticWaveFD, Symbol("ElasticWaveFD", backend, "Ext"))
+
+isnothing(BACKEND) && error("the $backend extension of ElasticWaveFD did not load")
+
+@testset "ElasticWaveFD.jl ($backend)" begin
+    for file in ("test_backend.jl", "aqua.jl", "integration.jl", "reference.jl")
         selected(file) && include(file)
     end
 end

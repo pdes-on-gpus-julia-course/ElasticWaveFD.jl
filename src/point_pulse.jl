@@ -1,6 +1,6 @@
 """
     setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0,
-                      Aφ = 0.15, Aψ = 0.15)
+                      Aφ = 0.15, Aψ = 0.15, backend = ThreadsBackend)
 
 Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
 material properties, initial displacement and the exact seismograms at the receiver.
@@ -10,7 +10,7 @@ pure S or pure P source.
 Returns a named tuple holding all arrays and parameters, to be passed to the simulation.
 """
 function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, ttot = 7.0,
-        Aφ = 0.15, Aψ = 0.15)
+        Aφ = 0.15, Aψ = 0.15, backend = ThreadsBackend)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     ρ0 = 1.0
     vp = 1.0
@@ -72,6 +72,9 @@ function setup_point_pulse(nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0, 
     Uxr[1] = bilinear_interp(Ux, rx)
     Uyr[1] = bilinear_interp(Uy, ry)
 
+    Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv = backend.to_device.((
+        Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv))
+
     return (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy, K, G, ρx, ρy, Gv, Uxr, Uyr, Uxe, Uye,
         rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt)
 end
@@ -93,6 +96,6 @@ function run_point_pulse(p::NamedTuple; nout = p.nt, callback = (it, t) -> nothi
     return (; L2_errx, L2_erry)
 end
 
-function run_point_pulse(nx::Integer, ny::Integer = nx; kwargs...)
-    return run_point_pulse(setup_point_pulse(nx, ny; kwargs...))
+function run_point_pulse(nx::Integer, ny::Integer = nx; backend = ThreadsBackend, kwargs...)
+    return run_point_pulse(setup_point_pulse(nx, ny; backend, kwargs...))
 end

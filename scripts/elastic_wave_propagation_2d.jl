@@ -1,3 +1,4 @@
+include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
 """
@@ -15,8 +16,8 @@ function visualize_point_pulse(p; nvis = 10)
         Axis(fig[2, 1][1, 1]; aspect = DataAspect(), title = "Uy"),
         Axis(fig[1, 2]; title = "Ux at the receiver"),
         Axis(fig[2, 2]; title = "Uy at the receiver", xlabel = "t"))
-    plt = (heatmap!(ax[1], p.xv, p.yc, p.Ux; colormap = :vik, colorrange = (-Ua, Ua)),
-        heatmap!(ax[2], p.xc, p.yv, p.Uy; colormap = :vik, colorrange = (-Ua, Ua)),
+    plt = (heatmap!(ax[1], p.xv, p.yc, Array(p.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[2], p.xc, p.yv, Array(p.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
         lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
         lines!(ax[4], p.tr, p.Uyr; label = "numerical"))
     for i in 1:2
@@ -34,11 +35,10 @@ function visualize_point_pulse(p; nvis = 10)
     anim = VideoStream(fig)
 
     err = run_point_pulse(p; nout = nvis, callback = (it, t) -> begin
-        plt[1][3] = p.Ux
-        plt[2][3] = p.Uy
+        plt[1][3] = Array(p.Ux)
+        plt[2][3] = Array(p.Uy)
         plt[3][2] = p.Uxr
         plt[4][2] = p.Uyr
-        display(fig)
         recordframe!(anim)
     end)
 
@@ -51,4 +51,4 @@ function visualize_point_pulse(p; nvis = 10)
     return err
 end
 
-visualize_point_pulse(setup_point_pulse(256))
+visualize_point_pulse(setup_point_pulse(256; backend))

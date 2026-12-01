@@ -38,7 +38,6 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
   `½[Kθ² + 2G(εxx² + εyy² - θ²/3)]` in the cell centres plus `½ G γ²` in the interior vertices,
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
-  It is only meaningful inside a callback (before the first step the stored stresses are zero).
 """
 @views function energy(p)
     (; Ux, Uy, Vx, Vy, σxx, σyy, τxy, K, G, Gv, ρx, ρy, dx, dy) = p
@@ -78,7 +77,13 @@ end
 
 Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref).
 """
-function bilinear_interp(A, (i, j, wx, wy))
+# CPU Version
+function bilinear_interp(A::Array, (i, j, wx, wy))
     return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
            (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
+end
+
+# GPU Version: copy the 2×2 block to CPU and interpolate there
+function bilinear_interp(A::AbstractArray, s)
+    bilinear_interp(Array(A[s[1]:(s[1] + 1), s[2]:(s[2] + 1)]), (1, 1, s[3], s[4]))
 end

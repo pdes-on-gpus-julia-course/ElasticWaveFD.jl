@@ -1,3 +1,4 @@
+include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
 """
@@ -7,7 +8,7 @@ Run the point pulse on an `nx × nx` grid up to `ttot` and record the energies a
 Index 1 is the initial state (at rest, all energy elastic).
 """
 function energy_history(nx; ttot = 50.0)
-    p = setup_point_pulse(nx; ttot)
+    p = setup_point_pulse(nx; ttot, backend)
     e0 = energy(p)
     t, E, Ek, Ep = [0.0], [e0.E], [e0.Ek], [e0.Ep]
     run_point_pulse(p; nout = 1, callback = (it, ti) -> begin
@@ -50,7 +51,7 @@ for nx in nxs
     lines!(ax2, ti, (Ei .- Ei[1]) ./ Ei[1]; label = "nx = $nx")
 end
 axislegend(ax2; position = :rb)
-display(fig)
+isinteractive() && display(fig)
 results_dir = joinpath(@__DIR__, "..", "results")
 mkpath(results_dir)
 save(joinpath(results_dir, "energy.png"), fig)
