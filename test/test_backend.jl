@@ -20,15 +20,11 @@ using Test
 end
 @testset "step! on the backend" begin
     # reference value on the CPU
-    pc = setup_point_pulse(64)
-    pb = setup_point_pulse(64; backend = BACKEND)
-    @test pb.Ux isa BACKEND.Data.Array
-    ElasticWaveFD.step!(pc.Ux, pc.Uy, pc.Vx, pc.Vy, pc.θ, pc.σxx,
-        pc.σyy, pc.τxy, pc.K, pc.G, pc.ρx, pc.ρy, pc.Gv,
-        pc.dx, pc.dy, pc.Δt, pc.Δt / 2)
-    ElasticWaveFD.step!(pb.Ux, pb.Uy, pb.Vx, pb.Vy, pb.θ, pb.σxx,
-        pb.σyy, pb.τxy, pb.K, pb.G, pb.ρx, pb.ρy, pb.Gv,
-        pb.dx, pb.dy, pb.Δt, pb.Δt / 2)
-    @test Array(pb.Ux) ≈ pc.Ux
-    @test Array(pb.Uy) ≈ pc.Uy
+    sc, mc, pc = setup_point_pulse(64)
+    sb, mb, pb = setup_point_pulse(64; backend = BACKEND)
+    @test sb.Ux isa BACKEND.Data.Array && mb.K isa BACKEND.Data.Array
+    ElasticWaveFD.step!(sc, mc, pc.dx, pc.dy, pc.Δt, pc.Δt / 2)
+    ElasticWaveFD.step!(sb, mb, pb.dx, pb.dy, pb.Δt, pb.Δt / 2)
+    @test Array(sb.Ux) ≈ sc.Ux
+    @test Array(sb.Uy) ≈ sc.Uy
 end

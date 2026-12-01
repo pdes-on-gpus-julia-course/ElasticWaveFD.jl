@@ -1,8 +1,14 @@
-# Included into one module per backend after its `@init_parallel_stencil`, with `step!` imported:
-# adds `step!` for fields stored as that backend's `Data.Array`.
+# Included into one module per backend after its `@init_parallel_stencil`, with `ElasticWaveFD`,
+# `State` and `Material` in scope: adds `step!` for fields stored as that backend's `Data.Array`.
 
-# copies a CPU array to this backend's Data.Array
+# copies a CPU array, or every array of a `State` or `Material`, to this backend's Data.Array
 to_device(A::AbstractArray) = Data.Array(A)
+function to_device(s::State)
+    return State((to_device(getfield(s, f)) for f in fieldnames(State))...)
+end
+function to_device(m::Material)
+    return Material((to_device(getfield(m, f)) for f in fieldnames(Material))...)
+end
 
 @parallel_indices (ix, iy) function normal_stress!(θ, σxx, σyy, Ux, Uy, K, G, _dx, _dy)
     θ[ix, iy] = (Ux[ix + 1, iy] - Ux[ix, iy]) * _dx +
@@ -46,11 +52,10 @@ end
     return
 end
 
-function step!(
-        Ux::Data.Array, Uy::Data.Array, Vx::Data.Array, Vy::Data.Array,
-        θ::Data.Array, σxx::Data.Array, σyy::Data.Array, τxy::Data.Array,
-        K::Data.Array, G::Data.Array, ρx::Data.Array, ρy::Data.Array, Gv::Data.Array,
-        dx, dy, Δt, ΔtV)
+function ElasticWaveFD.step!(
+        s::State{<:Data.Array}, m::Material{<:Data.Array}, dx, dy, Δt, ΔtV)
+    (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy) = s
+    (; K, G, ρx, ρy, Gv) = m
     _dx, _dy = 1 / dx, 1 / dy
     nx, ny = size(θ)
     @parallel (1:nx, 1:ny) normal_stress!(θ, σxx, σyy, Ux, Uy, K, G, _dx, _dy)

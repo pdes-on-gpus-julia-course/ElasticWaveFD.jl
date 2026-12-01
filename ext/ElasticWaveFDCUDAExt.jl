@@ -1,7 +1,7 @@
 module ElasticWaveFDCUDAExt
 
 using CUDA, ParallelStencil
-import ElasticWaveFD: step!
+using ElasticWaveFD: ElasticWaveFD, State, Material
 
 @init_parallel_stencil(CUDA, Float64, 2)
 

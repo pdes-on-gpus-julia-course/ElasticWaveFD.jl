@@ -29,9 +29,9 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
 
 """
-    energy(p) -> (; E, Ek, Ep)
+    energy(s::State, m::Material, dx, dy) -> (; E, Ek, Ep)
 
-Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by `setup_point_pulse`).
+Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
 
 - `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces.
 - `Ep`: elastic energy `½ σ:ε` of the current displacement `U`. With Hooke's law this is
@@ -39,8 +39,9 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `p` (as returned by 
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(p)
-    (; Ux, Uy, Vx, Vy, σxx, σyy, τxy, K, G, Gv, ρx, ρy, dx, dy) = p
+@views function energy(s::State, m::Material, dx, dy)
+    (; Ux, Uy, Vx, Vy) = s
+    (; K, G, Gv, ρx, ρy) = m
     # kinetic energy
     Ek = 0.5 * (sum(ρx .* Vx[2:(end - 1), :] .^ 2) + sum(ρy .* Vy[:, 2:(end - 1)] .^ 2))
     # strains of the current displacement

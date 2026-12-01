@@ -8,14 +8,14 @@ using Test
     max_norms(nx; kw...) -> (max‖∇⋅U‖, max‖∇×U‖, p)
 
 Run the point pulse on an `nx × nx` grid and return the maximum over time of the L2 norms of the
-divergence and the curl, plus the final state `p` (for the receiver seismograms).
+divergence and the curl, plus the host data `p` (for the receiver seismograms).
 """
 function max_norms(nx; kw...)
-    p = setup_point_pulse(nx; backend = BACKEND, kw...)
-    ndiv() = norm_L2(divergence(p.Ux, p.Uy, p.dx, p.dy), p.dx, p.dy)
-    ncur() = norm_L2(curl(p.Ux, p.Uy, p.dx, p.dy), p.dx, p.dy)
+    s, m, p = setup_point_pulse(nx; backend = BACKEND, kw...)
+    ndiv() = norm_L2(divergence(s.Ux, s.Uy, p.dx, p.dy), p.dx, p.dy)
+    ncur() = norm_L2(curl(s.Ux, s.Uy, p.dx, p.dy), p.dx, p.dy)
     md, mc = Ref(ndiv()), Ref(ncur())
-    run_point_pulse(p; nout = 1,
+    run_point_pulse(s, m, p; nout = 1,
         callback = (it, t) -> (md[] = max(md[], ndiv()); mc[] = max(mc[], ncur())))
     return md[], mc[], p
 end
@@ -66,10 +66,11 @@ end
     end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
-        p = setup_point_pulse(128; backend = BACKEND, ttot = 50.0)
-        E0 = energy(p).E
+        s, m, p = setup_point_pulse(128; backend = BACKEND, ttot = 50.0)
+        E0 = energy(s, m, p.dx, p.dy).E
         E = Float64[]
-        run_point_pulse(p; nout = 1, callback = (it, t) -> push!(E, energy(p).E))
+        run_point_pulse(s, m, p; nout = 1,
+            callback = (it, t) -> push!(E, energy(s, m, p.dx, p.dy).E))
         # test for oscillations (<= 15% of the initial energy)
         @test maximum(abs, E .- E0) < 0.15 * E0
         n = length(E) ÷ 10
