@@ -4,6 +4,7 @@
 #   julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'
 #   BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'
 using Test
+import MPI
 
 include("backend.jl")
 
@@ -17,5 +18,14 @@ end
 @testset "ElasticWaveFD.jl ($backend_name)" begin
     for file in ("test_backend.jl", "aqua.jl", "integration.jl", "reference.jl")
         selected(file) && include(file)
+    end
+    # Distributed runs, one MPI job per process grid; the processes inherit BACKEND
+    if selected("distributed.jl")
+        @testset "Distributed $(dimx)×$(dimy)" for (dimx, dimy) in ((2, 1), (2, 2))
+            mpi = `$(MPI.mpiexec()) -n $(dimx * dimy) $(Base.julia_cmd())
+                   --project=$(Base.active_project()) -t 1
+                   $(joinpath(@__DIR__, "distributed.jl")) $dimx $dimy`
+            @test success(pipeline(mpi; stdout, stderr))
+        end
     end
 end
