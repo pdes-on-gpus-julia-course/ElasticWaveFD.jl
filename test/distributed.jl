@@ -30,6 +30,9 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, quiet = true)
     @test maximum(abs, p.Uyr - ref.Uyr) < 1e-12 * maximum(abs, ref.Uyr)
     @test err.L2_errx ≈ ref.err.L2_errx rtol = 1e-10
     @test err.L2_erry ≈ ref.err.L2_erry rtol = 1e-10
+    # while a global grid is active, the plain backend instead of `Distributed(backend)` is
+    # rejected as it would treat local cells as the whole domain
+    @test_throws ArgumentError setup_point_pulse(backend, nx, ny)
 end
 
 finalize_global_grid()

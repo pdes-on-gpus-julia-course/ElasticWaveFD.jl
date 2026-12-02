@@ -3,6 +3,10 @@ module ElasticWaveFDImplicitGlobalGridExt
 using ImplicitGlobalGrid, MPI
 using ElasticWaveFD: ElasticWaveFD, Distributed
 
+function ElasticWaveFD.active_processes()
+    return ImplicitGlobalGrid.grid_is_initialized() ? get_global_grid().nprocs : 0
+end
+
 function ElasticWaveFD.partition(::Distributed, nx, ny)
     gg = get_global_grid()
     (nx, ny) == Tuple(gg.nxyz[1:2]) ||

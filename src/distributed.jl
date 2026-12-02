@@ -5,6 +5,13 @@ function Material(d::Distributed, nx::Integer, ny::Integer, ρ0::Real, vp::Real,
 end
 
 """
+    active_processes() -> Integer
+
+Number of processes of the active ImplicitGlobalGrid grid, 0 without one.
+"""
+function active_processes end
+
+"""
     partition(backend, nx, ny) -> (; offset, nglobal, owned)
 
 Where the local `nx × ny` cells lie in the global grid: index `i` here is global cell
@@ -12,7 +19,11 @@ Where the local `nx × ny` cells lie in the global grid: index `i` here is globa
 process owns, so that every global cell has exactly one owner. A backend that is not
 [`Distributed`](@ref) is a single process with the whole grid.
 """
-function partition(::Backend, nx, ny)
+function partition(backend::Backend, nx, ny)
+    if applicable(active_processes) && active_processes() > 1
+        throw(ArgumentError("a global grid on $(active_processes()) processes is active; \
+                             pass `Distributed($backend)`"))
+    end
     return (; offset = (0, 0), nglobal = (nx, ny), owned = (1:nx, 1:ny))
 end
 
