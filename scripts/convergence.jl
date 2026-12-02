@@ -10,7 +10,7 @@ dxs = zeros(length(nxs))
     "nx", "dx", "err Ux", "ratio", "order", "err Uy", "ratio", "order")
 
 for (i, nx) in enumerate(nxs)
-    s, m, p = setup_point_pulse(nx; backend)
+    s, m, p = setup_point_pulse(backend, nx)
     r = run_point_pulse(s, m, p)
     L2_errx[i], L2_erry[i], dxs[i] = r.L2_errx, r.L2_erry, p.dx
     if i == 1

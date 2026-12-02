@@ -22,7 +22,7 @@ T_peak = memcopy_throughput(2^26)
 # effective throughput of the solver
 @printf("%6s %12s %12s %10s\n", "nx", "t_it [ms]", "T_eff [GB/s]", "T_eff/T_peak")
 for nx in (256, 512, 1024, 2048)
-    s, m, p = setup_point_pulse(nx; backend)
+    s, m, p = setup_point_pulse(backend, nx)
 
     t_it = @belapsed step!($s, $m, $(p.dx), $(p.dy), $(p.Δt), $(p.Δt))
 

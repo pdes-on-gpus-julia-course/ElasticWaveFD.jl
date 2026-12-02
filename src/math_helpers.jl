@@ -23,7 +23,7 @@ end
 """
     norm_L2(A, dx, dy)
 
-Helper function to compute the discrete L2 norm `√(∫ A² dA)` of a grid function with cell size `dx × dy`. This is used 
+Helper function to compute the discrete L2 norm `√(∫ A² dA)` of a grid function with cell size `dx × dy`. This is used
 to compare the curl and the divergence which live on grids of different size (centres, vertices).
 """
 norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
