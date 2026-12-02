@@ -1,3 +1,5 @@
+# Energy: check for different resolutionsthat the total energy is conserved overall and shows now drift.
+#   julia -t auto --project=scripts scripts/energy.jl          # CPU, all cores
 include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
