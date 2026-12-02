@@ -1,3 +1,5 @@
+# Elastic Wave Propagation 2D: visualize the propagation of a point pulse in a 2D elastic medium.
+#   julia -t auto --project=scripts scripts/elastic_wave_propagation_2d.jl          # CPU, all cores
 include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 

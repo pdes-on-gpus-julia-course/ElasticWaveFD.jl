@@ -1,3 +1,5 @@
+# Convergence: check the convergence of the numerical solution for different resolutions.
+#   julia -t auto --project=scripts scripts/convergence.jl          # CPU, all cores
 include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
