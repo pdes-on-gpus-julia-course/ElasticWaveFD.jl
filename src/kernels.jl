@@ -20,36 +20,38 @@ end
     return
 end
 
-# interior x faces
-@parallel_indices (ix, iy) function velocity_x!(Vx, σxx, τxy, ρx, ΔtV, _dx, _dy)
-    Vx[ix + 1, iy] += ΔtV * (
-        (σxx[ix + 1, iy] - σxx[ix, iy]) * _dx +
-        (τxy[ix + 1, iy + 1] - τxy[ix + 1, iy]) * _dy
-    ) / ρx[ix, iy]
-    return
-end
-
-# interior y faces
-@parallel_indices (ix, iy) function velocity_y!(Vy, σyy, τxy, ρy, ΔtV, _dx, _dy)
-    Vy[ix, iy + 1] += ΔtV * (
-        (σyy[ix, iy + 1] - σyy[ix, iy]) * _dy +
-        (τxy[ix + 1, iy + 1] - τxy[ix, iy + 1]) * _dx
-    ) / ρy[ix, iy]
+# interior x and y faces
+@parallel_indices (ix, iy) function velocity!(Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
+    nx, ny = size(σxx)
+    if ix < nx
+        Vx[ix + 1, iy] += ΔtV * (
+            (σxx[ix + 1, iy] - σxx[ix, iy]) * _dx +
+            (τxy[ix + 1, iy + 1] - τxy[ix + 1, iy]) * _dy
+        ) / ρx[ix, iy]
+    end
+    if iy < ny
+        Vy[ix, iy + 1] += ΔtV * (
+            (σyy[ix, iy + 1] - σyy[ix, iy]) * _dy +
+            (τxy[ix + 1, iy + 1] - τxy[ix, iy + 1]) * _dx
+        ) / ρy[ix, iy]
+    end
     return
 end
 
 function velocities!(::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
     nx, ny = size(σxx)
-    @parallel (1:(nx - 1), 1:ny) velocity_x!(Vx, σxx, τxy, ρx, ΔtV, _dx, _dy)
-    @parallel (1:nx, 1:(ny - 1)) velocity_y!(Vy, σyy, τxy, ρy, ΔtV, _dx, _dy)
+    @parallel (1:nx, 1:ny) velocity!(Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
     return
 end
 
 function velocities!(
         backend::ElasticWaveFD.Distributed, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV,
         _dx, _dy)
-    velocities!(backend.backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
-    ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+    nx, ny = size(σxx)
+    @hide_communication ElasticWaveFD.boundary_width begin
+        @parallel (1:nx, 1:ny, 1:1) velocity!(Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
+        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+    end
     return
 end
 
