@@ -38,21 +38,35 @@ end
     return
 end
 
+function velocities!(::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
+    nx, ny = size(σxx)
+    @parallel (1:(nx - 1), 1:ny) velocity_x!(Vx, σxx, τxy, ρx, ΔtV, _dx, _dy)
+    @parallel (1:nx, 1:(ny - 1)) velocity_y!(Vy, σyy, τxy, ρy, ΔtV, _dx, _dy)
+    return
+end
+
+function velocities!(
+        backend::ElasticWaveFD.Distributed, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV,
+        _dx, _dy)
+    velocities!(backend.backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
+    ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+    return
+end
+
 @parallel_indices (ix, iy) function displacement!(U, V, Δt)
     U[ix, iy] += Δt * V[ix, iy]
     return
 end
 
-function ElasticWaveFD.step!(
-        s::State{<:Data.Array}, m::Material{<:Data.Array}, dx, dy, Δt, ΔtV)
+function ElasticWaveFD.step!(backend::ElasticWaveFD.Backend, s::State{<:Data.Array},
+        m::Material{<:Data.Array}, dx, dy, Δt, ΔtV)
     (; Ux, Uy, Vx, Vy, θ, σxx, σyy, τxy) = s
     (; K, G, ρx, ρy, Gv) = m
     _dx, _dy = 1 / dx, 1 / dy
     nx, ny = size(θ)
     @parallel (1:nx, 1:ny) normal_stress!(θ, σxx, σyy, Ux, Uy, K, G, _dx, _dy)
     @parallel (1:(nx - 1), 1:(ny - 1)) shear_stress!(τxy, Ux, Uy, Gv, _dx, _dy)
-    @parallel (1:(nx - 1), 1:ny) velocity_x!(Vx, σxx, τxy, ρx, ΔtV, _dx, _dy)
-    @parallel (1:nx, 1:(ny - 1)) velocity_y!(Vy, σyy, τxy, ρy, ΔtV, _dx, _dy)
+    velocities!(backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
     @parallel (1:(nx + 1), 1:ny) displacement!(Ux, Vx, Δt)
     @parallel (1:nx, 1:(ny + 1)) displacement!(Uy, Vy, Δt)
     return

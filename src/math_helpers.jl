@@ -79,12 +79,16 @@ end
 Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref). A `Matrix` (on the
 CPU) is read in place; any other array, e.g. a `CuArray` on the GPU, first has the 2×2 block of
 the stencil copied to the CPU, where the interpolation is done.
+In Distributed mode, the receiver may be owned by another process, in which case the stencil is
+`nothing` and the result is zero.
 """
-function bilinear_interp(A::Matrix, (i, j, wx, wy))
+function bilinear_interp(A::Matrix, (i, j, wx, wy)::Tuple)
     return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
            (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
 end
 
-function bilinear_interp(A::AbstractMatrix, (i, j, wx, wy))
+function bilinear_interp(A::AbstractMatrix, (i, j, wx, wy)::Tuple)
     return bilinear_interp(Array(A[i:(i + 1), j:(j + 1)]), (1, 1, wx, wy))
 end
+
+bilinear_interp(A::AbstractMatrix, ::Nothing) = zero(eltype(A))
