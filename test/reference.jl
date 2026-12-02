@@ -2,7 +2,7 @@ using ElasticWaveFD
 using Test
 
 # fallback if this test is called directly
-@isdefined(backend) || (const backend = ThreadsCPU())
+@isdefined(backend) || include("backend.jl")
 
 # Reference test: compare a run on a 256 × 256 grid with values from the original template version
 @testset "Reference solution (nx = 256)" begin

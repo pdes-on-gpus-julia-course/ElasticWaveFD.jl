@@ -2,8 +2,7 @@ using ElasticWaveFD
 using Test
 
 # fallback if this test is called directly
-@isdefined(backend_name) || (const backend_name = "Threads")
-@isdefined(backend) || (const backend = ThreadsCPU())
+@isdefined(backend) || include("backend.jl")
 
 @testset "backend Data.Array" begin
     if backend_name == "Threads"

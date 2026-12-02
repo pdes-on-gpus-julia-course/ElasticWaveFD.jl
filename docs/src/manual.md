@@ -134,8 +134,10 @@ BACKEND=CUDA julia --project=scripts scripts/run_all.jl         # all scripts, r
 
 ## Tests
 
+The tests select the backend with the same environment variable `BACKEND`:
+
 ```bash
 julia --project -e 'using Pkg; Pkg.test()'                                   # all, on the CPU
 julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'          # one file
-julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'    # on the GPU
+BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'                      # on the GPU
 ```
