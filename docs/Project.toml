@@ -1,0 +1,9 @@
+[deps]
+Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+ElasticWaveFD = "c544a29f-1f5e-4c50-abbd-d775a2cb917f"
+
+[sources]
+ElasticWaveFD = {path = ".."}
+
+[compat]
+Documenter = "1"

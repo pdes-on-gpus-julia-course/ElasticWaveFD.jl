@@ -1,5 +1,54 @@
 # ElasticWaveFD.jl
 
+[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![CI](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Code Style: SciML](https://img.shields.io/static/v1?label=code%20style&message=SciML&color=9558b2&labelColor=389826)](https://github.com/SciML/SciMLStyle)
+[![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
-Scientific Julia package for elastic wave propagation with the Finite Difference method
+ElasticWaveFD.jl simulates **elastic wave propagation in 2D** (P-SV) with finite differences on a
+staggered grid. The same code runs on **CPUs** (multithreaded) and on **GPUs** (NVIDIA via CUDA,
+AMD via AMDGPU), written once with [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl).
+It is verified against the closed-form solution of a point pulse, and against the conservation
+laws of the continuous problem.
+
+## Installation
+
+The package is not registered. Add it from GitHub in Julia's package mode (press `]` in the REPL):
+
+```julia
+pkg> add https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl
+```
+
+For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
+
+## Documentation
+
+- The [manual](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/manual/) explains
+  the model, the numerics, the backends and the verification.
+- [Running on Daint (CSCS)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/daint/)
+  shows how to run on the GH200 nodes of Daint.
+- The [reference](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/reference/)
+  lists all functions and types.
+- The verification and performance scripts are in [`scripts/`](scripts).
+
+## Quick Start
+
+Set up the reference case, a point pulse in a homogeneous medium, on a 256 × 256 grid and run it
+to the end time:
+
+```julia
+using ElasticWaveFD
+
+s, m, p = setup_point_pulse(ThreadsCPU(), 256)
+err = run_point_pulse(s, m, p)
+```
+
+`err` holds the relative L2 errors of the seismograms at the receiver, compared with the exact
+solution. On a GPU, load its package and pick its backend:
+
+```julia
+using CUDA, ElasticWaveFD
+
+s, m, p = setup_point_pulse(CUDAGPU(), 1024)
+err = run_point_pulse(s, m, p)
+```

@@ -1,0 +1,141 @@
+# Manual
+
+ElasticWaveFD.jl supports:
+
+- simulating elastic waves in 2D on a staggered grid, with the material properties stored as arrays
+  (so heterogeneous media only need a different initialisation),
+- running the same simulation on CPUs and GPUs,
+- verifying the solver against an exact solution and conservation laws,
+- measuring its performance.
+
+## Model
+
+The medium is linear elastic and isotropic, with density ``\rho``, bulk modulus ``K`` and shear
+modulus ``G``. For the displacement ``\boldsymbol U = (U_x, U_y)`` and the velocity
+``\boldsymbol V = \partial \boldsymbol U / \partial t``, the package solves the conservation of
+momentum
+
+```math
+\rho \frac{\partial \boldsymbol V}{\partial t} = \nabla \cdot \boldsymbol\sigma,
+\qquad \frac{\partial \boldsymbol U}{\partial t} = \boldsymbol V,
+```
+
+with Hooke's law
+
+```math
+\begin{aligned}
+\sigma_{xx} &= K \nabla\cdot\boldsymbol U + 2G\left(\frac{\partial U_x}{\partial x} - \frac13 \nabla\cdot\boldsymbol U\right), \\
+\sigma_{yy} &= K \nabla\cdot\boldsymbol U + 2G\left(\frac{\partial U_y}{\partial y} - \frac13 \nabla\cdot\boldsymbol U\right), \\
+\tau_{xy} &= G\left(\frac{\partial U_x}{\partial y} + \frac{\partial U_y}{\partial x}\right).
+\end{aligned}
+```
+
+The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
+All boundaries are free slip: zero normal displacement and zero shear stress.
+
+## Numerics
+
+### Staggered grid
+
+| Quantity | Location | Array size |
+|---|---|---|
+| ``U_x``, ``V_x`` | x-faces | ``(n_x+1) \times n_y`` |
+| ``U_y``, ``V_y`` | y-faces | ``n_x \times (n_y+1)`` |
+| ``\sigma_{xx}``, ``\sigma_{yy}``, ``K``, ``G`` | cell centres | ``n_x \times n_y`` |
+| ``\tau_{xy}`` | vertices | ``(n_x+1) \times (n_y+1)`` |
+
+The density is averaged arithmetically onto the faces, the shear modulus harmonically onto the
+vertices ([`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
+
+### Time stepping
+
+Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
+
+1. stresses from the displacements ``\boldsymbol U^n``,
+2. velocities ``\boldsymbol V^{n+1/2} = \boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma^n / \rho``,
+3. displacements ``\boldsymbol U^{n+1} = \boldsymbol U^n + \Delta t\, \boldsymbol V^{n+1/2}``.
+
+The medium starts at rest, so the first velocity update is a half step. The time step is the CFL
+limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
+
+## Running a simulation
+
+[`setup_point_pulse`](@ref) returns three things:
+
+- `s`, a [`State`](@ref): the fields that change in time (displacements, velocities, stresses),
+- `m`, a [`Material`](@ref): the material properties on the staggered grid,
+- `p`, a named tuple of everything that stays on the CPU: the receiver seismograms `p.Uxr`,
+  `p.Uyr`, the exact ones `p.Uxe`, `p.Uye` at the times `p.tr`, the grid and the scalars.
+
+`s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
+time and returns the relative L2 errors of the seismograms; a single time step is
+[`step!`](@ref).
+
+```julia
+s, m, p = setup_point_pulse(ThreadsCPU(), 256; ttot = 7.0)
+err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
+```
+
+## Backends
+
+| Backend | Requirement |
+|---|---|
+| [`ThreadsCPU`](@ref)`()` | none; start Julia with `-t auto` to use all cores |
+| [`CUDAGPU`](@ref)`()` | `using CUDA`, which loads the CUDA extension; an NVIDIA GPU |
+| [`ROCmGPU`](@ref)`()` | `using AMDGPU`, which loads the AMDGPU extension; an AMD GPU |
+
+Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
+device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
+with `Array(s.Ux)`.
+
+## Verification
+
+### Convergence
+
+The point pulse has a closed-form solution ([`U_exact`](@ref)). The relative L2 error of the
+seismograms decreases by a factor of about 4 when the grid spacing is halved, i.e. the solver is
+second order (`scripts/convergence.jl`).
+
+### Pure P and pure S sources
+
+With only a P source (`Aψ = 0`), ``\nabla\times\boldsymbol U`` stays zero up to the discretisation
+error and ``U_y`` vanishes at the receiver; with only an S source (`Aφ = 0`),
+``\nabla\cdot\boldsymbol U`` stays zero and ``U_x`` vanishes at the receiver
+(`scripts/pure_sources.jl`, see [`divergence`](@ref), [`curl`](@ref)).
+
+### Energy
+
+The total energy ``E = \int \tfrac12 \rho |\boldsymbol V|^2 + \tfrac12 \boldsymbol\sigma :
+\boldsymbol\varepsilon \, dA`` ([`energy`](@ref)) oscillates slightly, because the velocities live
+half a step apart from the displacements, but does not drift, also after many reflections from the
+boundaries (`scripts/energy.jl`).
+
+## Performance
+
+`scripts/performance.jl` measures the effective memory throughput of one time step,
+
+```math
+T_\text{eff} = \frac{A_\text{eff}}{t_\text{it}}, \qquad
+A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes},
+```
+
+where ``U_x``, ``U_y``, ``V_x``, ``V_y`` are read and written and the five material arrays only
+read, and compares it with the throughput of a plain memory copy on the same backend.
+
+## Scripts
+
+The scripts select the backend with the environment variable `BACKEND`:
+
+```bash
+julia -t auto --project=scripts scripts/convergence.jl          # CPU, all cores
+BACKEND=CUDA julia --project=scripts scripts/convergence.jl     # NVIDIA GPU
+BACKEND=CUDA julia --project=scripts scripts/run_all.jl         # all scripts, reports failures
+```
+
+## Tests
+
+```bash
+julia --project -e 'using Pkg; Pkg.test()'                                   # all, on the CPU
+julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'          # one file
+julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'    # on the GPU
+```
