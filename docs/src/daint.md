@@ -28,7 +28,7 @@ uenv start julia/26.3:v1 --view=juliaup
 cd ElasticWaveFD.jl
 nvidia-smi                                                       # the GPUs should be listed
 BACKEND=CUDA julia --project=scripts scripts/convergence.jl
-julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'
+BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'
 ```
 
 Results (figures, videos) are written to `results/`. Copy them to your computer from there:

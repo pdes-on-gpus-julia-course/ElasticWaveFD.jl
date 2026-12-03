@@ -134,8 +134,15 @@ BACKEND=CUDA julia --project=scripts scripts/run_all.jl         # all scripts, r
 
 ## Tests
 
+The tests select the backend with the same environment variable `BACKEND`:
+
 ```bash
 julia --project -e 'using Pkg; Pkg.test()'                                   # all, on the CPU
 julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'          # one file
-julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'    # on the GPU
+BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'                      # on the GPU
+julia --project -e 'using Pkg; Pkg.test(test_args = ["distributed"])'        # multi-process
 ```
+
+`test/distributed.jl` runs the [`Distributed`](@ref) backend on 2 × 1 and 2 × 2 processes
+and compares it with the serial run. `Pkg.test` starts one MPI job per process grid, with
+MPI.jl's `mpiexec`; on GPUs, each process needs its own GPU.

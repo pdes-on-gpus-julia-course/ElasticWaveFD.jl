@@ -10,10 +10,13 @@ ParallelStencil = "94395366-693c-11ea-3b26-d9b7aac5d958"
 [weakdeps]
 AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
 CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+ImplicitGlobalGrid = "4d7a3746-15be-11ea-1130-334b0c4f5fa0"
+MPI = "da04e1cc-30fd-572f-bb4f-1f8673147195"
 
 [extensions]
 ElasticWaveFDAMDGPUExt = "AMDGPU"
 ElasticWaveFDCUDAExt = "CUDA"
+ElasticWaveFDImplicitGlobalGridExt = ["ImplicitGlobalGrid", "MPI"]
 
 [compat]
 julia = "1.12"
@@ -21,3 +24,5 @@ LinearAlgebra = "1.12.0"
 ParallelStencil = "0.17.2"
 AMDGPU = "2.13.0"
 CUDA = "6.5.1"
+ImplicitGlobalGrid = "0.18"
+MPI = "0.20.29"
