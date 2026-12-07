@@ -24,13 +24,17 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
 
 @testset "$(dimx)×$(dimy) processes, process $me ($backend_name)" begin
     @test (nx_g(), ny_g()) == (nxg, nxg)
-    s, m, p = setup_point_pulse(Distributed(backend), nx, ny)
-    err = run_point_pulse(s, m, p)
-    # every process gets the full traces, equal to the serial run up to round-off
-    @test maximum(abs, p.Uxr - ref.Uxr) < 1e-12 * maximum(abs, ref.Uxr)
-    @test maximum(abs, p.Uyr - ref.Uyr) < 1e-12 * maximum(abs, ref.Uyr)
-    @test err.L2_errx ≈ ref.err.L2_errx rtol = 1e-10
-    @test err.L2_erry ≈ ref.err.L2_erry rtol = 1e-10
+    # with and without the exchange hidden behind the interior update
+    @testset "hide_communication = $widths" for widths in ((16, 3), nothing)
+        s, m, p = setup_point_pulse(Distributed(backend; hide_communication = widths), nx, ny)
+        err = run_point_pulse(s, m, p)
+        # every process gets the full traces, equal to the serial run up to round-off
+        @test maximum(abs, p.Uxr - ref.Uxr) < 1e-12 * maximum(abs, ref.Uxr)
+        @test maximum(abs, p.Uyr - ref.Uyr) < 1e-12 * maximum(abs, ref.Uyr)
+        @test err.L2_errx ≈ ref.err.L2_errx rtol = 1e-10
+        @test err.L2_erry ≈ ref.err.L2_erry rtol = 1e-10
+    end
+    @test_throws ArgumentError Distributed(backend; hide_communication = (16, 2))
     # while a global grid is active, the plain backend instead of `Distributed(backend)` is
     # rejected as it would treat local cells as the whole domain
     @test_throws ArgumentError setup_point_pulse(backend, nx, ny)

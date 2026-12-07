@@ -34,12 +34,6 @@ Update the halo of the arrays `A` from the neighbouring processes.
 function exchange_halo! end
 
 """
-Width of the boundary strips of the velocity update that `@hide_communication` computes before
-the halo exchange: at least 3, the distance from the edge of the planes the exchange sends.
-"""
-const boundary_width = (16, 3)
-
-"""
     combine_traces!(backend, traces...)
 
 Sum the receiver traces over all processes, in place on each.

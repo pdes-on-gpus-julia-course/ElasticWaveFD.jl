@@ -47,8 +47,16 @@ end
 function velocities!(
         backend::ElasticWaveFD.Distributed, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV,
         _dx, _dy)
+    boundary_width = backend.hide_communication
+    # Interior update followed by halo exchange, i.e., no communication hiding
+    if isnothing(boundary_width)
+        velocities!(backend.backend, Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
+        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+        return
+    end
+    # Overlap the interior update with the halo exchange, i.e., communication hiding
     nx, ny = size(σxx)
-    @hide_communication ElasticWaveFD.boundary_width begin
+    @hide_communication boundary_width begin
         @parallel (1:nx, 1:ny, 1:1) velocity!(Vx, Vy, σxx, σyy, τxy, ρx, ρy, ΔtV, _dx, _dy)
         ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
     end
