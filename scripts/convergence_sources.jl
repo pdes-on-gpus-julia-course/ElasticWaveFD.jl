@@ -72,4 +72,4 @@ end
 isinteractive() && display(fig)
 results_dir = joinpath(@__DIR__, "..", "results")
 mkpath(results_dir)
-save(joinpath(results_dir, "convergence_sources.png"), fig)
+save(joinpath(results_dir, "convergence_sources.pdf"), fig)

@@ -41,9 +41,9 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
 """
 @views function energy(s::State, m::Material, _dx, _dy)
     (; Ux, Uy, Vx, Vy) = s
-    (; K, G, Gv, ρx, ρy) = m
+    (; K, G, Gv, _ρx, _ρy) = m
     # kinetic energy
-    Ek = 0.5 * (sum(ρx .* Vx[2:(end - 1), :] .^ 2) + sum(ρy .* Vy[:, 2:(end - 1)] .^ 2))
+    Ek = 0.5 * (sum(Vx[2:(end - 1), :] .^ 2 ./ _ρx) + sum(Vy[:, 2:(end - 1)] .^ 2 ./ _ρy))
     # strains of the current displacement
     εxx = (Ux[2:end, :] .- Ux[1:(end - 1), :]) .* _dx
     εyy = (Uy[:, 2:end] .- Uy[:, 1:(end - 1)]) .* _dy
