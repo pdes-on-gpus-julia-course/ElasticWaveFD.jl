@@ -40,7 +40,8 @@ for (j, c) in enumerate(cases)
         unwanted_val = c.unwanted === curl ? maxrot[:, j] : maxdiv[:, j]
         ord = i == 1 ? "-" : @sprintf("%.2f", log2(unwanted_val[i - 1] / unwanted_val[i]))
         recstr = c.unwanted === curl ?
-                 @sprintf("%.1e", maximum(abs, p.Uyr) / maximum(abs, p.Uxr)) : "-"
+                 @sprintf("%.1e",
+            maximum(abs, p.receiver.Uy) / maximum(abs, p.receiver.Ux)) : "-"
         @printf("%6d %12.3e %12.3e %8s %18s\n", nx, maxdiv[i, j], maxrot[i, j], ord, recstr)
     end
 end

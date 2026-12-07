@@ -56,20 +56,3 @@ function set_initial!(s::State, g::Grid, U0)
     s.Uy .= last.(U0.(g.xc, g.yv'))
     return s
 end
-
-"""
-    receiver_stencils(g::Grid, xr, yr) -> (rx, ry)
-
-Stencils of the bilinear interpolation at `(xr, yr)` for `Ux` (on `xv × yc`) and `Uy` (on
-`xc × yv`), in local indices; see [`receiver_stencil`](@ref). A stencil `(i, j)` belongs to the
-owner of global cell `(i, j)`; on every other process it is `nothing`.
-"""
-function receiver_stencils(g::Grid, xr, yr)
-    (; xc, yc, xv, yv) = global_coordinates(g.nglobal, g.lx, g.ly)
-    function local_stencil(xg, yg)
-        i, j, wx, wy = receiver_stencil(xg, yg, xr, yr)
-        i, j = i - g.offset[1], j - g.offset[2]
-        return i in g.owned[1] && j in g.owned[2] ? (i, j, wx, wy) : nothing
-    end
-    return local_stencil(xv, yc), local_stencil(xc, yv)
-end

@@ -68,8 +68,9 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
 
 - `s`, a [`State`](@ref): the fields that change in time (displacements, velocities, stresses),
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
-- `p`, a named tuple of everything that stays on the CPU: the receiver seismograms `p.Uxr`,
-  `p.Uyr`, the exact ones `p.Uxe`, `p.Uye` at the times `p.tr`, the [`Grid`](@ref) `p.grid` and the scalars.
+- `p`, a named tuple of everything that stays on the CPU: the [`Receiver`](@ref) `p.receiver`
+  with the seismograms `p.receiver.Ux`, `p.receiver.Uy`, the exact ones `p.Uxe`, `p.Uye` at the
+  times `p.tr`, the [`Grid`](@ref) `p.grid` and the scalars.
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
 time and returns the relative L2 errors of the seismograms; a single time step is

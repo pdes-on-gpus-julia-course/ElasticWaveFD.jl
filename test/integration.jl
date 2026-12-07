@@ -101,7 +101,7 @@ end
 
         # test the motion at the receiver
         p = last(results)[3]
-        @test maximum(abs, p.Uyr) < 1e-12 * maximum(abs, p.Uxr)
+        @test maximum(abs, p.receiver.Uy) < 1e-12 * maximum(abs, p.receiver.Ux)
     end
     @testset "Pure S source (Aφ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the curl)
@@ -119,7 +119,7 @@ end
 
         # test the motion at the receiver
         p = last(results)[3]
-        @test maximum(abs, p.Uxr) < 1e-12 * maximum(abs, p.Uyr)
+        @test maximum(abs, p.receiver.Ux) < 1e-12 * maximum(abs, p.receiver.Uy)
     end
     @testset "Energy conservation" begin
         # long run with many boundary reflections

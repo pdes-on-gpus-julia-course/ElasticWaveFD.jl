@@ -11,10 +11,9 @@ boundary reflection reaches the receiver (see [`first_reflection_time`](@ref)); 
 before that.
 
 Returns `(s, m, p)`: the [`State`](@ref) `s` and [`Material`](@ref) `m` that the time step
-updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the receiver
-traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process owns the receiver),
-the exact traces `Uxe`, `Uye` at times `tr`, the `pulse`, the [`Grid`](@ref) `grid` and the
-scalars.
+updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the
+[`Receiver`](@ref) `receiver`, the exact traces `Uxe`, `Uye` at times `tr`, the `pulse`, the
+[`Grid`](@ref) `grid` and the scalars.
 """
 function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
         pulse = PointPulse(), xr = 1.5, yr = 0.0, ttot = 7.0)
@@ -28,22 +27,17 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
     Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
     nt = ceil(Int, ttot / Δt)
     Δt = ttot / nt
-    # receiver: stencils for the bilinear interpolation at the exact receiver position (xr, yr)
-    rx, ry = receiver_stencils(g, xr, yr)
+    receiver = Receiver(g, xr, yr, nt)
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
     m = Material(backend, nx, ny, medium)
     set_initial!(s, g, initial_displacement(pulse))
     # seismograms
     tr = LinRange(0, ttot, nt + 1)
-    Uxr = fill(NaN, nt + 1)
-    Uyr = fill(NaN, nt + 1)
     Uxe = [U_exact(pulse, vp, vs, xr, yr, t)[1] for t in tr]
     Uye = [U_exact(pulse, vp, vs, xr, yr, t)[2] for t in tr]
-    Uxr[1] = bilinear_interp(s.Ux, rx)
-    Uyr[1] = bilinear_interp(s.Uy, ry)
 
-    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, pulse, xr, yr, Δt, nt, grid = g)
+    p = (; receiver, Uxe, Uye, tr, pulse, Δt, nt, grid = g)
     return s, m, p
 end
 
@@ -59,9 +53,9 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
     (; backend, dx, dy) = p.grid
-    simulate(backend, s, m, p.Uxr, p.Uyr, p.rx, p.ry, dx, dy, p.Δt, p.nt; nout, callback)
-    L2_errx = norm(p.Uxr - p.Uxe) / norm(p.Uxe)
-    L2_erry = norm(p.Uyr - p.Uye) / norm(p.Uye)
+    simulate(backend, s, m, (p.receiver,), dx, dy, p.Δt, p.nt; nout, callback)
+    L2_errx = norm(p.receiver.Ux - p.Uxe) / norm(p.Uxe)
+    L2_erry = norm(p.receiver.Uy - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)
 end
 
