@@ -17,6 +17,8 @@ struct State{A <: AbstractMatrix}
     τxy::A
 end
 
+State(d::Distributed, nx::Integer, ny::Integer) = State(d.backend, nx, ny)
+
 """
     Material(ρ, vp, vs)
     Material(backend::Backend, nx, ny, ρ0, vp, vs)
@@ -33,6 +35,11 @@ struct Material{A <: AbstractMatrix}
     ρx::A
     ρy::A
     Gv::A
+end
+
+# Fields of a `Distributed` backend are allocated like those of the backend it wraps.
+function Material(d::Distributed, nx::Integer, ny::Integer, ρ0::Real, vp::Real, vs::Real)
+    return Material(d.backend, nx, ny, ρ0, vp, vs)
 end
 
 @views function Material(ρ::AbstractMatrix, vp, vs)
