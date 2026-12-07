@@ -3,7 +3,10 @@
 #   julia --project=scripts -t auto scripts/run_all.jl
 using Printf
 
-scripts = filter(f -> endswith(f, ".jl") && f ∉ ("backend.jl", "run_all.jl"), readdir(@__DIR__))
+# wavefield_panel.jl is a helper the showcase scripts include
+scripts = filter(
+    f -> endswith(f, ".jl") && f ∉ ("backend.jl", "run_all.jl", "wavefield_panel.jl"),
+    readdir(@__DIR__))
 julia = `$(Base.julia_cmd()) --project=$(@__DIR__) -t $(Threads.nthreads())`
 
 results = map(scripts) do f
