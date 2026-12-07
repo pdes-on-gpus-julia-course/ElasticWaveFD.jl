@@ -7,8 +7,9 @@ using Test
 """
     max_norms(nx; kw...) -> (max‖∇⋅U‖, max‖∇×U‖, p)
 
-Run the point pulse on an `nx × nx` grid and return the maximum over time of the L2 norms of the
-divergence and the curl, plus the host data `p` (for the receiver seismograms).
+Run the point pulse set up by `setup_point_pulse(backend, nx; kw...)` and return the maximum
+over time of the L2 norms of the divergence and the curl, plus the host data `p` (for the
+receiver seismograms).
 """
 function max_norms(nx; kw...)
     s, m, p = setup_point_pulse(backend, nx; kw...)
@@ -34,8 +35,9 @@ end
     @testset "Convergence for several sources" begin
         # end time: 2 timesteps before the first boundary reflection reaches the receiver
         t_end(src, rec) = ElasticWaveFD.first_reflection_time(src..., rec...) - 2.0
-        errors(nx, src, rec, ttot; kw...) = run_point_pulse(
-            backend, nx; xs = src[1], ys = src[2], xr = rec[1], yr = rec[2], ttot, kw...)
+        errors(nx, src, rec, ttot; pulse_kw...) = run_point_pulse(backend, nx;
+            pulse = PointPulse(; xs = src[1], ys = src[2], pulse_kw...), xr = rec[1], yr = rec[2],
+            ttot)
         # 2nd order convergence is needed
         function test_convergence(src, rec, ttot)
             coarse, fine = errors(256, src, rec, ttot), errors(512, src, rec, ttot)
@@ -85,8 +87,9 @@ end
     end
     @testset "Pure P source (Aψ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the divergence)
-        conv_results = [max_norms(nx; Aψ = 0.0) for nx in (64, 128, 256)]
-        results = [max_norms(nx; Aψ = 0.0) for nx in (256, 512)]
+        pulse = PointPulse(; Aψ = 0.0)
+        conv_results = [max_norms(nx; pulse) for nx in (64, 128, 256)]
+        results = [max_norms(nx; pulse) for nx in (256, 512)]
         # test curl against the div
         for (d, c, _) in results
             @test c < 2e-3 * d
@@ -102,8 +105,9 @@ end
     end
     @testset "Pure S source (Aφ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the curl)
-        conv_results = [max_norms(nx; Aφ = 0.0) for nx in (64, 128, 256)]
-        results = [max_norms(nx; Aφ = 0.0) for nx in (256, 512)]
+        pulse = PointPulse(; Aφ = 0.0)
+        conv_results = [max_norms(nx; pulse) for nx in (64, 128, 256)]
+        results = [max_norms(nx; pulse) for nx in (256, 512)]
         # test div against the curl
         for (d, r, _) in results
             @test d < 2e-3 * r

@@ -1,13 +1,11 @@
 """
-    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5, ys = 0.0,
-                      xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, pulse = PointPulse(),
+                      xr = 1.5, yr = 0.0, ttot = 7.0)
 
-Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
-material properties, initial displacement and the exact seismograms at the receiver. With a
-[`Distributed`](@ref) backend, `nx × ny` are the local grid's cells and the domain is the global
-grid.
-The source is at `(xs, ys)`, the receiver at `(xr, yr)`. `Aφ` and `Aψ` are the amplitudes of the
-P and S potentials; set one of them to zero for a pure S or pure P source.
+Set up the reference case ([`PointPulse`](@ref) `pulse` in a homogeneous medium) on an `nx × ny`
+grid: fields, material properties, initial displacement and the exact seismograms at the receiver
+`(xr, yr)`. With a [`Distributed`](@ref) backend, `nx × ny` are the local grid's cells and the
+domain is the global grid.
 The exact seismograms are those of an unbounded medium, so they are only valid until the first
 boundary reflection reaches the receiver (see [`first_reflection_time`](@ref)); the defaults end
 before that.
@@ -15,15 +13,15 @@ before that.
 Returns `(s, m, p)`: the [`State`](@ref) `s` and [`Material`](@ref) `m` that the time step
 updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the receiver
 traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process owns the receiver),
-the exact traces `Uxe`, `Uye` at times `tr`, the [`Grid`](@ref) `grid` and the scalars.
+the exact traces `Uxe`, `Uye` at times `tr`, the `pulse`, the [`Grid`](@ref) `grid` and the
+scalars.
 """
-function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5,
-        ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
+        pulse = PointPulse(), xr = 1.5, yr = 0.0, ttot = 7.0)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     vp = 1.0
     vs = vp / sqrt(3)
     medium = Homogeneous(; ρ = 1.0, vp, vs)
-    pulse = PointPulse(; xs, ys, Aφ, Aψ)
     g = Grid(backend, nx, ny; lx, ly)
     (; dx, dy) = g
     # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
@@ -40,12 +38,12 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     tr = LinRange(0, ttot, nt + 1)
     Uxr = fill(NaN, nt + 1)
     Uyr = fill(NaN, nt + 1)
-    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, pulse.ε, xr, yr, t)[1] for t in tr]
-    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, pulse.ε, xr, yr, t)[2] for t in tr]
+    Uxe = [U_exact(pulse, vp, vs, xr, yr, t)[1] for t in tr]
+    Uye = [U_exact(pulse, vp, vs, xr, yr, t)[2] for t in tr]
     Uxr[1] = bilinear_interp(s.Ux, rx)
     Uyr[1] = bilinear_interp(s.Uy, ry)
 
-    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, xs, ys, xr, yr, Δt, nt, grid = g)
+    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, pulse, xr, yr, Δt, nt, grid = g)
     return s, m, p
 end
 

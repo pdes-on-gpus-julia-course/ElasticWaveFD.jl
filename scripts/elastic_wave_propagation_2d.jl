@@ -25,7 +25,7 @@ function visualize_point_pulse(s, m, p; nvis = 10)
         lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
         lines!(ax[4], p.tr, p.Uyr; label = "numerical"))
     for i in 1:2
-        scatter!(ax[i], [p.xs], [p.ys]; color = :black, marker = :star5)
+        scatter!(ax[i], [p.pulse.xs], [p.pulse.ys]; color = :black, marker = :star5)
         scatter!(ax[i], [p.xr], [p.yr]; color = :black, marker = :dtriangle)
         Colorbar(fig[i, 1][1, 2], plt[i])
     end
