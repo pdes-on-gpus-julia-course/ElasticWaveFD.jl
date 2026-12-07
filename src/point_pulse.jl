@@ -1,13 +1,16 @@
 """
-    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5, yr = 0.0,
-                      ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xs = -1.5, ys = 0.0,
+                      xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
 
 Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
 material properties, initial displacement and the exact seismograms at the receiver. With a
 [`Distributed`](@ref) backend, `nx × ny` are the local grid's cells and the domain is the global
 grid.
-`Aφ` and `Aψ` are the amplitudes of the P and S potentials; set one of them to zero for a
-pure S or pure P source.
+The source is at `(xs, ys)`, the receiver at `(xr, yr)`. `Aφ` and `Aψ` are the amplitudes of the
+P and S potentials; set one of them to zero for a pure S or pure P source.
+The exact seismograms are those of an unbounded medium, so they are only valid until the first
+boundary reflection reaches the receiver (see [`first_reflection_time`](@ref)); the defaults end
+before that.
 
 Returns `(s, m, p)`: the [`State`](@ref) `s` and [`Material`](@ref) `m` that the time step
 updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the receiver
@@ -15,16 +18,14 @@ traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process own
 the exact traces `Uxe`, `Uye` at times `tr`, the local grid coordinates, the `backend` and the
 scalars.
 """
-function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xr = 1.5,
-        yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xs = -1.5,
+        ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     ρ0 = 1.0
     vp = 1.0
     vs = vp / sqrt(3)
     # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
     ε = 0.3             # pulse width
-    xs = -1.5            # source position
-    ys = 0.0
     # global grid, and this process's part of it
     (; offset, nglobal, owned) = partition(backend, nx, ny)
     nxg, nyg = nglobal
@@ -94,4 +95,18 @@ end
 
 function run_point_pulse(backend::Backend, nx::Integer, ny::Integer = nx; kwargs...)
     return run_point_pulse(setup_point_pulse(backend, nx, ny; kwargs...)...)
+end
+
+"""
+    first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = 8.0, vp = 1.0)
+
+Time at which the first wave reflected from one of the four free-slip boundaries of the domain
+`[-lx/2, lx/2] × [-ly/2, ly/2]` reaches the receiver `(xr, yr)`, for a point pulse at `(xs, ys)`:
+the distance from the nearest mirror image of the source to the receiver, divided by the P-wave
+velocity `vp`. The exact solution [`U_exact`](@ref) of the unbounded medium is only valid at the
+receiver before this time.
+"""
+function first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = 8.0, vp = 1.0)
+    mirrored_images = ((-lx - xs, ys), (lx - xs, ys), (xs, -ly - ys), (xs, ly - ys))
+    return minimum(hypot(xi - xr, yi - yr) for (xi, yi) in mirrored_images) / vp
 end

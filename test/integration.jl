@@ -30,6 +30,58 @@ end
             @test 3.5 < coarse.L2_erry / fine.L2_erry < 4.5
         end
     end
+    @testset "Convergence for several sources" begin
+        # end time: 2 timesteps before the first boundary reflection reaches the receiver
+        t_end(src, rec) = ElasticWaveFD.first_reflection_time(src..., rec...) - 2.0
+        errors(nx, src, rec, ttot; kw...) = run_point_pulse(
+            backend, nx; xs = src[1], ys = src[2], xr = rec[1], yr = rec[2], ttot, kw...)
+        # 2nd order convergence is needed
+        function test_convergence(src, rec, ttot)
+            coarse, fine = errors(256, src, rec, ttot), errors(512, src, rec, ttot)
+            @test 3.5 < coarse.L2_errx / fine.L2_errx < 4.5
+            @test 3.5 < coarse.L2_erry / fine.L2_erry < 4.5
+        end
+
+        @testset "same receiver, sources from different directions" begin
+            rec = (1.5, 0.0)
+            offset = 1.8
+            sources = (
+                left = (rec[1] - offset, 0.0),
+                below = (rec[1], -offset),
+                diagonal = (rec[1] - offset / sqrt(2), -offset / sqrt(2)),
+                generic = (rec[1] - offset * cosd(30), -offset * sind(30)))
+            ttot = minimum(t_end(src, rec) for src in sources)
+            for (name, src) in pairs(sources)
+                @testset "$name" begin
+                    test_convergence(src, rec, ttot)
+                end
+            end
+            # mirror symmetry about y = 0, errors should agree to round-off
+            below = errors(128, sources.below, rec, ttot)
+            above = errors(128, (rec[1], offset), rec, ttot; Aψ = -0.15)
+            @test below.L2_errx ≈ above.L2_errx rtol = 1e-8
+            @test below.L2_erry ≈ above.L2_erry rtol = 1e-8
+        end
+
+        @testset "receiver per source" begin
+            cases = (
+                horizontal = ((-1.5, 0.0), (1.5, 0.0)),
+                vertical = ((0.0, -1.5), (0.0, 1.5)),
+                diagonal = ((-1.2, -1.2), (1.2, 1.2)),
+                generic = ((-1.3, 0.7), (1.6, -0.4)))
+            for (name, (src, rec)) in pairs(cases)
+                @testset "$name" begin
+                    test_convergence(src, rec, t_end(src, rec))
+                end
+            end
+            # rotation by 90°: the error of Ux equals the error of Uy in the other
+            ttot = t_end(cases.horizontal...)
+            h = errors(128, cases.horizontal..., ttot)
+            v = errors(128, cases.vertical..., ttot)
+            @test h.L2_errx ≈ v.L2_erry rtol = 1e-8
+            @test h.L2_erry ≈ v.L2_errx rtol = 1e-8
+        end
+    end
     @testset "Pure P source (Aψ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the divergence)
         conv_results = [max_norms(nx; Aψ = 0.0) for nx in (64, 128, 256)]

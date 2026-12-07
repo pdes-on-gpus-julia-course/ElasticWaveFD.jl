@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ElasticWaveFD
+```
+
 # Manual
 
 ElasticWaveFD.jl supports:
@@ -92,9 +96,14 @@ with `Array(s.Ux)`.
 
 ### Convergence
 
-The point pulse has a closed-form solution ([`U_exact`](@ref)). The relative L2 error of the
-seismograms decreases by a factor of about 4 when the grid spacing is halved, i.e. the solver is
-second order (`scripts/convergence.jl`).
+The point pulse has a closed-form solution ([`U_exact`](@ref)) for an unbounded medium, valid at
+the receiver until the first boundary reflection arrives ([`first_reflection_time`](@ref)). The
+relative L2 error of the seismograms decreases by a factor of about 4 when the grid spacing is
+halved, i.e. the solver is second order (`scripts/convergence.jl`). The same holds for sources
+from different directions and for different source and receiver positions
+(`scripts/convergence_sources.jl`). Mirroring a source across a symmetry line through the receiver
+gives the same errors up to round-off, which checks that the solver treats both directions
+identically.
 
 ### Pure P and pure S sources
 
