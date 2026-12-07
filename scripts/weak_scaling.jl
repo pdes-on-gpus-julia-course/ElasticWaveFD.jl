@@ -1,11 +1,11 @@
 # Weak scaling: time per step and T_eff per process for a fixed local grid of nx × nx cells,
-# with and without hide_communication; appends the results to results/weak_scaling.csv.
+# for several hide_communication widths and without; appends to results/weak_scaling.csv.
 #   mpiexecjl -n 4 julia --project=scripts scripts/weak_scaling.jl                   # CPU
 #   srun -N 1 -n 4 julia --project=scripts scripts/weak_scaling.jl                   # Daint, see docs
 include("backend.jl")
 using ElasticWaveFD, ImplicitGlobalGrid, MPI, Printf
 
-nx = 1026   # local cells per dimension, incl. overlap
+nx = 8194   # local cells per dimension, incl. overlap
 nt = 200    # timed steps
 nwarm = 10
 
@@ -43,7 +43,7 @@ if me == 0
     mkpath(results_dir)
     isfile(file) || write(file, "backend,nprocs,nx,hide_communication,t_it,t_min,T_eff\n")
 end
-for widths in ((16, 3), nothing)
+for widths in ((8, 3), (16, 3), (32, 3), nothing)
     t_it, t_min = time_per_step(Distributed(backend; hide_communication = widths), nx, nt,
         nwarm, comm)
     if me == 0
