@@ -13,32 +13,36 @@
     end
     if ix < nx && iy < ny
         τxy[ix + 1, iy + 1] = Gv[ix, iy] * (
-                (Ux[ix + 1, iy + 1] - Ux[ix + 1, iy]) * _dy +
-                (Uy[ix + 1, iy + 1] - Uy[ix, iy + 1]) * _dx
+            (Ux[ix + 1, iy + 1] - Ux[ix + 1, iy]) * _dy +
+            (Uy[ix + 1, iy + 1] - Uy[ix, iy + 1]) * _dx
         )
     end
     return
 end
 
 # interior x and y faces
-@parallel_indices (ix, iy) function velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
+@parallel_indices (ix, iy) function velocity!(
+        Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
     nx, ny = size(σxx)
     if ix < nx
-        Vx[ix + 1, iy] += ΔtV * (
-            (σxx[ix + 1, iy] - σxx[ix, iy]) * _dx +
-            (τxy[ix + 1, iy + 1] - τxy[ix + 1, iy]) * _dy
-        ) * _ρx[ix, iy]
+        Vx[ix + 1, iy] += ΔtV *
+                          (
+                              (σxx[ix + 1, iy] - σxx[ix, iy]) * _dx +
+                              (τxy[ix + 1, iy + 1] - τxy[ix + 1, iy]) * _dy
+                          ) * _ρx[ix, iy]
     end
     if iy < ny
-        Vy[ix, iy + 1] += ΔtV * (
-            (σyy[ix, iy + 1] - σyy[ix, iy]) * _dy +
-            (τxy[ix + 1, iy + 1] - τxy[ix, iy + 1]) * _dx
-        ) * _ρy[ix, iy]
+        Vy[ix, iy + 1] += ΔtV *
+                          (
+                              (σyy[ix, iy + 1] - σyy[ix, iy]) * _dy +
+                              (τxy[ix + 1, iy + 1] - τxy[ix, iy + 1]) * _dx
+                          ) * _ρy[ix, iy]
     end
     return
 end
 
-function velocities!(::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
+function velocities!(
+        ::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
     nx, ny = size(σxx)
     @parallel (1:nx, 1:ny) velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
     return
@@ -57,7 +61,8 @@ function velocities!(
     # Overlap the interior update with the halo exchange, i.e., communication hiding
     nx, ny = size(σxx)
     @hide_communication boundary_width begin
-        @parallel (1:nx, 1:ny, 1:1) velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
+        @parallel (1:nx, 1:ny, 1:1) velocity!(
+            Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy)
         ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
     end
     return
