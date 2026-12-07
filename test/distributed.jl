@@ -1,6 +1,7 @@
-# Runs the point pulse with a `Distributed` backend on a `dimx × dimy` process grid (on GPUs, one
-# GPU per process) and compares it with the serial run. `Pkg.test` starts it on 2 × 1 and 2 × 2
-# processes; directly, e.g.:
+# Runs the point pulse with a `Distributed` backend on a `dimx × dimy` process grid and compares
+# it with the serial run. Each process uses its default GPU: the launcher assigns one per
+# process (Slurm's `--gpus-per-task=1`), otherwise all share one. `Pkg.test` starts it on 2 × 1
+# and 2 × 2 processes; directly, e.g.:
 #   BACKEND=Threads mpiexecjl -n 4 --project=test julia test/distributed.jl 2 2
 using ElasticWaveFD
 using ImplicitGlobalGrid
@@ -19,7 +20,7 @@ const ref = let (s, m, p) = setup_point_pulse(backend, nxg)
     (; err = run_point_pulse(s, m, p), p.Uxr, p.Uyr)
 end
 
-me, = init_global_grid(nx, ny, 1; dimx, dimy, quiet = true)
+me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = true)
 
 @testset "$(dimx)×$(dimy) processes, process $me ($backend_name)" begin
     @test (nx_g(), ny_g()) == (nxg, nxg)
