@@ -51,7 +51,7 @@ n_threads = backend_name == "Threads" ? Threads.nthreads() : "GPU run"
 for nx in (256, 512, 1024, 2048)
     s, m, p = setup_point_pulse(backend, nx)
 
-    t_it = @belapsed step!($backend, $s, $m, $(p.dx), $(p.dy), $(p.Δt), $(p.Δt)) seconds=1
+    t_it = @belapsed step!($backend, $s, $m, $(p.grid.dx), $(p.grid.dy), $(p.Δt), $(p.Δt)) seconds=1
 
     A_eff = (2 * 4 + 5) * nx^2 * sizeof(Float64) / 1e9 # [GB]
     T_eff = A_eff / t_it

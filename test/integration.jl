@@ -12,8 +12,9 @@ divergence and the curl, plus the host data `p` (for the receiver seismograms).
 """
 function max_norms(nx; kw...)
     s, m, p = setup_point_pulse(backend, nx; kw...)
-    ndiv() = norm_L2(divergence(s.Ux, s.Uy, p.dx, p.dy), p.dx, p.dy)
-    ncur() = norm_L2(curl(s.Ux, s.Uy, p.dx, p.dy), p.dx, p.dy)
+    (; dx, dy) = p.grid
+    ndiv() = norm_L2(divergence(s.Ux, s.Uy, dx, dy), dx, dy)
+    ncur() = norm_L2(curl(s.Ux, s.Uy, dx, dy), dx, dy)
     md, mc = Ref(ndiv()), Ref(ncur())
     run_point_pulse(s, m, p; nout = 1,
         callback = (it, t) -> (md[] = max(md[], ndiv()); mc[] = max(mc[], ncur())))
@@ -119,7 +120,7 @@ end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
         s, m, p = setup_point_pulse(backend, 128; ttot = 50.0)
-        _dx, _dy = 1.0 / p.dx, 1.0 / p.dy
+        _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
         E0 = energy(s, m, _dx, _dy).E
         E = Float64[]
         run_point_pulse(s, m, p; nout = 1,

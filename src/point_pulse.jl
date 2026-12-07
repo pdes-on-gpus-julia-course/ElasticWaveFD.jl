@@ -15,8 +15,7 @@ before that.
 Returns `(s, m, p)`: the [`State`](@ref) `s` and [`Material`](@ref) `m` that the time step
 updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the receiver
 traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process owns the receiver),
-the exact traces `Uxe`, `Uye` at times `tr`, the local grid coordinates, the `backend` and the
-scalars.
+the exact traces `Uxe`, `Uye` at times `tr`, the [`Grid`](@ref) `grid` and the scalars.
 """
 function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5,
         ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
@@ -53,8 +52,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     Uxr[1] = bilinear_interp(Ux, rx)
     Uyr[1] = bilinear_interp(Uy, ry)
 
-    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, xc, yc, xv, yv, tr, xs, ys, xr, yr, dx, dy, Δt, nt,
-        backend)
+    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, xs, ys, xr, yr, Δt, nt, grid = g)
     return s, m, p
 end
 
@@ -69,8 +67,8 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 """
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
-    simulate(p.backend, s, m, p.Uxr, p.Uyr, p.rx, p.ry, p.dx, p.dy, p.Δt, p.nt; nout,
-        callback)
+    (; backend, dx, dy) = p.grid
+    simulate(backend, s, m, p.Uxr, p.Uyr, p.rx, p.ry, dx, dy, p.Δt, p.nt; nout, callback)
     L2_errx = norm(p.Uxr - p.Uxe) / norm(p.Uxe)
     L2_erry = norm(p.Uyr - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)

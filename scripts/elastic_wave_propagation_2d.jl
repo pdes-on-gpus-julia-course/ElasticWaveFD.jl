@@ -12,6 +12,7 @@ Returns the relative L2 errors `(; L2_errx, L2_erry)`.
 """
 function visualize_point_pulse(s, m, p; nvis = 10)
     Ua = 1.1 * max(maximum(abs, p.Uxe), maximum(abs, p.Uye))
+    (; xc, yc, xv, yv) = p.grid
 
     fig = Figure(size = (1000, 800))
     ax = (Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "Ux"),
@@ -19,8 +20,8 @@ function visualize_point_pulse(s, m, p; nvis = 10)
         Axis(fig[1, 2]; title = "Ux at the receiver"),
         Axis(fig[2, 2]; title = "Uy at the receiver", xlabel = "t"))
     plt = (
-        heatmap!(ax[1], p.xv, p.yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
-        heatmap!(ax[2], p.xc, p.yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[1], xv, yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[2], xc, yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
         lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
         lines!(ax[4], p.tr, p.Uyr; label = "numerical"))
     for i in 1:2

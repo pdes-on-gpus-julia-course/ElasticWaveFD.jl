@@ -36,8 +36,8 @@ end
     s, m, p = setup_point_pulse(backend, N)
     @test s.Ux isa mod.Data.Array && m.K isa mod.Data.Array
     ElasticWaveFD.step!(
-        ThreadsCPU(), s_cpu, m_cpu, p_cpu.dx, p_cpu.dy, p_cpu.Δt, p_cpu.Δt / 2)
-    ElasticWaveFD.step!(backend, s, m, p.dx, p.dy, p.Δt, p.Δt / 2)
+        ThreadsCPU(), s_cpu, m_cpu, p_cpu.grid.dx, p_cpu.grid.dy, p_cpu.Δt, p_cpu.Δt / 2)
+    ElasticWaveFD.step!(backend, s, m, p.grid.dx, p.grid.dy, p.Δt, p.Δt / 2)
     @test Array(s.Ux) ≈ s_cpu.Ux
     @test Array(s.Uy) ≈ s_cpu.Uy
 end
