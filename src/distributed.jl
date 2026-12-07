@@ -14,10 +14,9 @@ function active_processes end
 """
     partition(backend, nx, ny) -> (; offset, nglobal, owned)
 
-Where the local `nx × ny` cells lie in the global grid: index `i` here is global cell
-`offset[d] + i` of `nglobal[d]` along dimension `d`. `owned[d]` are the local cell indices this
-process owns, so that every global cell has exactly one owner. A backend that is not
-[`Distributed`](@ref) is a single process with the whole grid.
+Where the local `nx × ny` cells lie in the global grid, as the fields of the same names in
+[`Grid`](@ref). A backend that is not [`Distributed`](@ref) is a single process with the whole
+grid.
 """
 function partition(backend::Backend, nx, ny)
     if applicable(active_processes) && active_processes() > 1

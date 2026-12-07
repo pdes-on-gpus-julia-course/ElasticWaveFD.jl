@@ -1,5 +1,5 @@
 """
-    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xs = -1.5, ys = 0.0,
+    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5, ys = 0.0,
                       xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
 
 Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
@@ -18,7 +18,7 @@ traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process own
 the exact traces `Uxe`, `Uye` at times `tr`, the local grid coordinates, the `backend` and the
 scalars.
 """
-function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xs = -1.5,
+function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5,
         ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
     ρ0 = 1.0
@@ -26,31 +26,14 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = 8.0, xs
     vs = vp / sqrt(3)
     # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
     ε = 0.3             # pulse width
-    # global grid, and this process's part of it
-    (; offset, nglobal, owned) = partition(backend, nx, ny)
-    nxg, nyg = nglobal
-    dx = lx / nxg
-    dy = ly / nyg
-    xcg = LinRange(-lx/2+dx/2, lx/2-dx/2, nxg)
-    ycg = LinRange(-ly/2+dy/2, ly/2-dy/2, nyg)
-    xvg = LinRange(-lx/2, lx/2, nxg+1)
-    yvg = LinRange(-ly/2, ly/2, nyg+1)
-    ix, iy = offset[1] .+ (1:nx), offset[2] .+ (1:ny)
-    xc, yc = xcg[ix], ycg[iy]
-    xv, yv = xvg[ix[1]:(ix[end] + 1)], yvg[iy[1]:(iy[end] + 1)]
+    g = Grid(backend, nx, ny; lx, ly)
+    (; dx, dy, xc, yc, xv, yv) = g
     # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
     Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
     nt = ceil(Int, ttot / Δt)
     Δt = ttot / nt
-    # receiver: stencil for the bilinear interpolation to get values at the exact receiver position (xr, yr) from the grid values
-    # (stencil (i, j) belongs to the owner of cell (i, j))
-    function local_stencil(xg, yg)
-        i, j, wx, wy = receiver_stencil(xg, yg, xr, yr)
-        i, j = i - offset[1], j - offset[2]
-        return i in owned[1] && j in owned[2] ? (i, j, wx, wy) : nothing
-    end
-    rx = local_stencil(xvg, ycg)
-    ry = local_stencil(xcg, yvg)
+    # receiver: stencils for the bilinear interpolation at the exact receiver position (xr, yr)
+    rx, ry = receiver_stencils(g, xr, yr)
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
     m = Material(backend, nx, ny, ρ0, vp, vs)
@@ -98,7 +81,7 @@ function run_point_pulse(backend::Backend, nx::Integer, ny::Integer = nx; kwargs
 end
 
 """
-    first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = 8.0, vp = 1.0)
+    first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = lx, vp = 1.0)
 
 Time at which the first wave reflected from one of the four free-slip boundaries of the domain
 `[-lx/2, lx/2] × [-ly/2, ly/2]` reaches the receiver `(xr, yr)`, for a point pulse at `(xs, ys)`:
@@ -106,7 +89,7 @@ the distance from the nearest mirror image of the source to the receiver, divide
 velocity `vp`. The exact solution [`U_exact`](@ref) of the unbounded medium is only valid at the
 receiver before this time.
 """
-function first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = 8.0, vp = 1.0)
+function first_reflection_time(xs, ys, xr, yr; lx = 8.0, ly = lx, vp = 1.0)
     mirrored_images = ((-lx - xs, ys), (lx - xs, ys), (xs, -ly - ys), (xs, ly - ys))
     return minimum(hypot(xi - xr, yi - yr) for (xi, yi) in mirrored_images) / vp
 end
