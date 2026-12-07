@@ -23,8 +23,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     vp = 1.0
     vs = vp / sqrt(3)
     medium = Homogeneous(; ρ = 1.0, vp, vs)
-    # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
-    ε = 0.3             # pulse width
+    pulse = PointPulse(; xs, ys, Aφ, Aψ)
     g = Grid(backend, nx, ny; lx, ly)
     (; dx, dy) = g
     # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
@@ -36,21 +35,15 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
     m = Material(backend, nx, ny, medium)
-    (; Ux, Uy) = s
-
-    # initial conditions: gradient and curl of the potentials, velocities are zero
-    U0(x, y) = (
-        -3ε * (Aφ * (x - xs) + Aψ * (y - ys)) / ((x - xs)^2 + (y - ys)^2 + ε^2)^(5 / 2),
-        -3ε * (Aφ * (y - ys) - Aψ * (x - xs)) / ((x - xs)^2 + (y - ys)^2 + ε^2)^(5 / 2))
-    set_initial!(s, g, U0)
+    set_initial!(s, g, initial_displacement(pulse))
     # seismograms
     tr = LinRange(0, ttot, nt + 1)
     Uxr = fill(NaN, nt + 1)
     Uyr = fill(NaN, nt + 1)
-    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[1] for t in tr]
-    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[2] for t in tr]
-    Uxr[1] = bilinear_interp(Ux, rx)
-    Uyr[1] = bilinear_interp(Uy, ry)
+    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, pulse.ε, xr, yr, t)[1] for t in tr]
+    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, pulse.ε, xr, yr, t)[2] for t in tr]
+    Uxr[1] = bilinear_interp(s.Ux, rx)
+    Uyr[1] = bilinear_interp(s.Uy, ry)
 
     p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, xs, ys, xr, yr, Δt, nt, grid = g)
     return s, m, p

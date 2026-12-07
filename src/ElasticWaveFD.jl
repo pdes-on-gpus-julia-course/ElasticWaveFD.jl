@@ -7,6 +7,7 @@ export State, Material, simulate, step!, U_exact, setup_point_pulse, run_point_p
 
 include("backends.jl")
 include("media.jl")
+include("initial_conditions.jl")
 include("fields.jl")
 include("distributed.jl")
 include("math_helpers.jl")
