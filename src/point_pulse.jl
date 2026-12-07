@@ -20,9 +20,9 @@ the exact traces `Uxe`, `Uye` at times `tr`, the [`Grid`](@ref) `grid` and the s
 function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5,
         ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
-    ρ0 = 1.0
     vp = 1.0
     vs = vp / sqrt(3)
+    medium = Homogeneous(; ρ = 1.0, vp, vs)
     # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
     ε = 0.3             # pulse width
     g = Grid(backend, nx, ny; lx, ly)
@@ -35,7 +35,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     rx, ry = receiver_stencils(g, xr, yr)
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
-    m = Material(backend, nx, ny, ρ0, vp, vs)
+    m = Material(backend, nx, ny, medium)
     (; Ux, Uy) = s
 
     # initial conditions: gradient and curl of the potentials, velocities are zero
