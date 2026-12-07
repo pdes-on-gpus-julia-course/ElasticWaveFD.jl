@@ -1,3 +1,7 @@
+```@meta
+CurrentModule = ElasticWaveFD
+```
+
 # Manual
 
 ElasticWaveFD.jl supports:
