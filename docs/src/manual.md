@@ -69,7 +69,7 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
 - `s`, a [`State`](@ref): the fields that change in time (displacements, velocities, stresses),
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
 - `p`, a named tuple of everything that stays on the CPU: the receiver seismograms `p.Uxr`,
-  `p.Uyr`, the exact ones `p.Uxe`, `p.Uye` at the times `p.tr`, the grid and the scalars.
+  `p.Uyr`, the exact ones `p.Uxe`, `p.Uye` at the times `p.tr`, the [`Grid`](@ref) `p.grid` and the scalars.
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
 time and returns the relative L2 errors of the seismograms; a single time step is
@@ -143,8 +143,15 @@ BACKEND=CUDA julia --project=scripts scripts/run_all.jl         # all scripts, r
 
 ## Tests
 
+The tests select the backend with the same environment variable `BACKEND`:
+
 ```bash
 julia --project -e 'using Pkg; Pkg.test()'                                   # all, on the CPU
 julia --project -e 'using Pkg; Pkg.test(test_args = ["reference"])'          # one file
-julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'    # on the GPU
+BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'                      # on the GPU
+julia --project -e 'using Pkg; Pkg.test(test_args = ["distributed"])'        # multi-process
 ```
+
+`test/distributed.jl` runs the [`Distributed`](@ref) backend on 2 × 1 and 2 × 2 processes
+and compares it with the serial run. `Pkg.test` starts one MPI job per process grid, with
+MPI.jl's `mpiexec`; on GPUs, each process needs its own GPU.

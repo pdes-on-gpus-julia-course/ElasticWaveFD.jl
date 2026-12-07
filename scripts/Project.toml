@@ -2,6 +2,8 @@
 BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 ElasticWaveFD = "c544a29f-1f5e-4c50-abbd-d775a2cb917f"
+ImplicitGlobalGrid = "4d7a3746-15be-11ea-1130-334b0c4f5fa0"
+MPI = "da04e1cc-30fd-572f-bb4f-1f8673147195"
 Printf = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 
 [sources]
@@ -9,3 +11,5 @@ ElasticWaveFD = {path = ".."}
 
 [compat]
 CairoMakie = "0.15.17"
+ImplicitGlobalGrid = "0.18"
+MPI = "0.20"

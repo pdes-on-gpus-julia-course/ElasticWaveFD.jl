@@ -13,6 +13,7 @@ uenv start julia/26.3:v1 --view=juliaup
 cd ElasticWaveFD.jl
 julia --project=scripts -e 'using Pkg; Pkg.add("CUDA"); Pkg.instantiate(); Pkg.precompile()'
 julia --project=scripts -e 'using CUDA, CairoMakie, ElasticWaveFD'   # also builds the CUDA extension
+julia --project=test -e 'using Pkg; Pkg.add("CUDA"); Pkg.instantiate(); Pkg.precompile()'
 exit
 ```
 
@@ -28,7 +29,7 @@ uenv start julia/26.3:v1 --view=juliaup
 cd ElasticWaveFD.jl
 nvidia-smi                                                       # the GPUs should be listed
 BACKEND=CUDA julia --project=scripts scripts/convergence.jl
-julia --project -e 'using Pkg; Pkg.test(test_args = ["--backend=CUDA"])'
+BACKEND=CUDA julia --project -e 'using Pkg; Pkg.test()'
 ```
 
 Results (figures, videos) are written to `results/`. Copy them to your computer from there:
@@ -36,6 +37,29 @@ Results (figures, videos) are written to `results/`. Copy them to your computer 
 ```bash
 scp daint:ElasticWaveFD.jl/results/elastic_wave_propagation_2d.mp4 .
 ```
+
+## Running on several GPUs
+
+Request all nodes once (4 GPUs each) and start every run inside the allocation:
+
+```bash
+salloc --account=<your_account> --nodes=4 --ntasks-per-node=4 --gpus-per-task=1 --time=00:30:00
+cd ElasticWaveFD.jl
+export MPICH_GPU_SUPPORT_ENABLED=1   # CUDA-aware MPI
+export IGG_CUDAAWARE_MPI=1           # ImplicitGlobalGrid passes GPU arrays directly to MPI
+export BACKEND=CUDA
+# distributed test on 2 × 1 and 2 × 2 processes
+srun -N 1 -n 2 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 1
+srun -N 1 -n 4 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 2
+# weak scaling on 1, 2, 4, 8 and 16 GPUs, 4 per node
+for n in 1 2 4 8 16; do
+    srun -N $(((n + 3) / 4)) -n $n --uenv julia/26.3:v1 --view=juliaup \
+        julia --project=scripts scripts/weak_scaling.jl
+done
+```
+
+Process 0 prints the results; `scripts/weak_scaling.jl` also appends them to
+`results/weak_scaling.csv`.
 
 ## Troubleshooting
 

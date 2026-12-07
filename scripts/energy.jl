@@ -11,7 +11,7 @@ Index 1 is the initial state (at rest, all energy elastic).
 """
 function energy_history(nx; ttot = 50.0)
     s, m, p = setup_point_pulse(backend, nx; ttot)
-    _dx, _dy = 1.0 / p.dx, 1.0 / p.dy
+    _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
     e0 = energy(s, m, _dx, _dy)
     t, E, Ek, Ep = [0.0], [e0.E], [e0.Ek], [e0.Ep]
     run_point_pulse(
