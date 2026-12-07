@@ -9,7 +9,8 @@ t_end(src, rec) = ElasticWaveFD.first_reflection_time(src..., rec...) - 2.0
 # receiver of the reference case
 rec = (1.5, 0.0)
 r = 1.8
-fixed = [(name, src, rec) for (name, src) in (
+fixed = [(name, src, rec)
+         for (name, src) in (
     ("left", (rec[1] - r, 0.0)),
     ("below", (rec[1], -r)),
     ("diagonal", (rec[1] - r / sqrt(2), -r / sqrt(2))),
@@ -37,7 +38,8 @@ function convergence_table(name, src, rec, ttot)
     @printf("%6s %12s %8s %12s %8s\n", "nx", "err Ux", "ratio", "err Uy", "ratio")
     ex, ey = zeros(length(nxs)), zeros(length(nxs))
     for (i, nx) in enumerate(nxs)
-        e = run_point_pulse(backend, nx; xs = src[1], ys = src[2], xr = rec[1], yr = rec[2], ttot)
+        e = run_point_pulse(
+            backend, nx; xs = src[1], ys = src[2], xr = rec[1], yr = rec[2], ttot)
         ex[i], ey[i] = e.L2_errx, e.L2_erry
         qx = i == 1 ? "-" : @sprintf("%.2f", ex[i - 1] / ex[i])
         qy = i == 1 ? "-" : @sprintf("%.2f", ey[i - 1] / ey[i])
@@ -49,12 +51,13 @@ end
 println("=== same receiver, sources from different directions")
 res_fixed = [convergence_table(name, src, rec, ttot_fixed) for (name, src, rec) in fixed]
 println("\n=== receiver per source")
-res_per = [convergence_table(name, src, rec, t_end(src, rec)) for (name, src, rec) in per_source]
+res_per = [convergence_table(name, src, rec, t_end(src, rec))
+           for (name, src, rec) in per_source]
 
 # plotting the errors in one plot per case (individual receiver vs. fixed receiver)
 fig = Figure(size = (1100, 450))
 for (j, (title, cases, res)) in enumerate((("Same receiver", fixed, res_fixed),
-        ("Receiver per source", per_source, res_per)))
+    ("Receiver per source", per_source, res_per)))
     ax = Axis(fig[1, j]; xscale = log2, yscale = log10, xlabel = "Δx",
         ylabel = "relative L2 error", title)
     for (k, ((name, _, _), (ex, ey))) in enumerate(zip(cases, res))
