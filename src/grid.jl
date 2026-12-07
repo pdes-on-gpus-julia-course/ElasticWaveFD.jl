@@ -57,6 +57,16 @@ function set_initial!(s::State, g::Grid, U0)
     return s
 end
 
+function Material(g::Grid, medium)
+    # an array of the cell centres on the backend, to allocate ρ, K and G like it
+    A = Material(g.backend, g.n..., Homogeneous(1.0, 1.0, 1.0)).K
+    ρ, K, G = similar(A), similar(A), similar(A)
+    ρ .= ((x, y) -> medium(x, y).ρ).(g.xc, g.yc')
+    K .= ((x, y) -> medium(x, y).K).(g.xc, g.yc')
+    G .= ((x, y) -> medium(x, y).G).(g.xc, g.yc')
+    return Material(ρ, K, G)
+end
+
 """
     stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1) -> (Δt, nt)
 

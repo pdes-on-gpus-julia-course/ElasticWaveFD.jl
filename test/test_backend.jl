@@ -35,6 +35,17 @@ end
     @test Array(s.Uy) ≈ [U0(x, y)[2] for x in g.xc, y in g.yv]
 end
 
+@testset "material from a medium on the backend" begin
+    medium = (x, y) -> (ρ = 1 + x^2, K = 2 + y^2, G = 1 + x^2 * y^2)
+    # nx ≠ ny, so that swapped coordinates change a size
+    g = Grid(backend, 5, 3)
+    m = Material(g, medium)
+    @test Array(m.K) ≈ [medium(x, y).K for x in g.xc, y in g.yc]
+    @test Array(m.G) ≈ [medium(x, y).G for x in g.xc, y in g.yc]
+    ρ = [medium(x, y).ρ for x in g.xc, y in g.yc]
+    @test Array(m._ρx) ≈ 2 ./ (ρ[1:(end - 1), :] + ρ[2:end, :])
+end
+
 @testset "step! on the backend matches the CPU" begin
     # the backend module that `backend` dispatches to
     mod = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :
