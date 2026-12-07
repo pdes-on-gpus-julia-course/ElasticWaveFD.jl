@@ -56,3 +56,16 @@ function set_initial!(s::State, g::Grid, U0)
     s.Uy .= last.(U0.(g.xc, g.yv'))
     return s
 end
+
+"""
+    stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1) -> (Δt, nt)
+
+Time step within the CFL limit of the staggered grid for the P-wave velocity `vpmax`, divided by
+`safety ≥ 1` (else an `ArgumentError`) and shortened so that `nt` equal steps reach `ttot` exactly.
+"""
+function stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1)
+    safety >= 1 || throw(ArgumentError("need safety ≥ 1; got safety = $safety"))
+    Δt = 1 / (vpmax * sqrt(1 / g.dx^2 + 1 / g.dy^2)) / safety
+    nt = ceil(Int, ttot / Δt)
+    return ttot / nt, nt
+end

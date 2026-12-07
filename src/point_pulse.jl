@@ -22,11 +22,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
     vs = vp / sqrt(3)
     medium = Homogeneous(; ρ = 1.0, vp, vs)
     g = Grid(backend, nx, ny; lx, ly)
-    (; dx, dy) = g
-    # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
-    Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
-    nt = ceil(Int, ttot / Δt)
-    Δt = ttot / nt
+    Δt, nt = stable_time_step_size(g, vp, ttot)
     receiver = Receiver(g, xr, yr, nt)
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
