@@ -26,6 +26,15 @@ end
     @test all(iszero, (s.Ux, s.Uy, s.Vx, s.Vy, s.θ, s.σxx, s.σyy, s.τxy))
 end
 
+@testset "initial displacement on the backend" begin
+    U0 = (x, y) -> (x + 2y, x * y^2)
+    # nx ≠ ny, so that swapped coordinates change a size
+    g = Grid(backend, 5, 3)
+    s = ElasticWaveFD.set_initial!(State(backend, 5, 3), g, U0)
+    @test Array(s.Ux) ≈ [U0(x, y)[1] for x in g.xv, y in g.yc]
+    @test Array(s.Uy) ≈ [U0(x, y)[2] for x in g.xc, y in g.yv]
+end
+
 @testset "step! on the backend matches the CPU" begin
     # the backend module that `backend` dispatches to
     mod = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :

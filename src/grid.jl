@@ -46,6 +46,18 @@ function global_coordinates((nxg, nyg), lx, ly)
 end
 
 """
+    set_initial!(s::State, g::Grid, U0)
+
+Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `Ux` on
+`xv × yc`, `Uy` on `xc × yv`. Evaluated on the backend of `s`.
+"""
+function set_initial!(s::State, g::Grid, U0)
+    s.Ux .= first.(U0.(g.xv, g.yc'))
+    s.Uy .= last.(U0.(g.xc, g.yv'))
+    return s
+end
+
+"""
     receiver_stencils(g::Grid, xr, yr) -> (rx, ry)
 
 Stencils of the bilinear interpolation at `(xr, yr)` for `Ux` (on `xv × yc`) and `Uy` (on

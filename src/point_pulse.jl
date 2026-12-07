@@ -26,7 +26,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
     ε = 0.3             # pulse width
     g = Grid(backend, nx, ny; lx, ly)
-    (; dx, dy, xc, yc, xv, yv) = g
+    (; dx, dy) = g
     # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
     Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
     nt = ceil(Int, ttot / Δt)
@@ -39,10 +39,10 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs 
     (; Ux, Uy) = s
 
     # initial conditions: gradient and curl of the potentials, velocities are zero
-    @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
-            ((xv - xs)^2 + (yc' - ys)^2 + ε^2)^(5 / 2)
-    @. Uy = -3ε * (Aφ * (yv' - ys) - Aψ * (xc - xs)) /
-            ((xc - xs)^2 + (yv' - ys)^2 + ε^2)^(5 / 2)
+    U0(x, y) = (
+        -3ε * (Aφ * (x - xs) + Aψ * (y - ys)) / ((x - xs)^2 + (y - ys)^2 + ε^2)^(5 / 2),
+        -3ε * (Aφ * (y - ys) - Aψ * (x - xs)) / ((x - xs)^2 + (y - ys)^2 + ε^2)^(5 / 2))
+    set_initial!(s, g, U0)
     # seismograms
     tr = LinRange(0, ttot, nt + 1)
     Uxr = fill(NaN, nt + 1)
