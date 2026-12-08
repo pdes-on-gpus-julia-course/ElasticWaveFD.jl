@@ -21,9 +21,9 @@ end
 @testset "State on the backend" begin
     # nx ≠ ny, so that a swapped dimension changes a size
     s = State(backend, 5, 3)
-    @test size.((s.Ux, s.Uy, s.Vx, s.Vy, s.θ, s.σxx, s.σyy, s.τxy)) ==
-          ((6, 3), (5, 4), (6, 3), (5, 4), (5, 3), (5, 3), (5, 3), (6, 4))
-    @test all(iszero, (s.Ux, s.Uy, s.Vx, s.Vy, s.θ, s.σxx, s.σyy, s.τxy))
+    @test size.((s.Ux, s.Uy, s.Vx, s.Vy, s.σxx, s.σyy, s.τxy)) ==
+          ((6, 3), (5, 4), (6, 3), (5, 4), (5, 3), (5, 3), (6, 4))
+    @test all(iszero, (s.Ux, s.Uy, s.Vx, s.Vy, s.σxx, s.σyy, s.τxy))
 end
 
 @testset "step! on the backend matches the CPU" begin

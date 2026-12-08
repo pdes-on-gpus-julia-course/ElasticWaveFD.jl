@@ -11,7 +11,6 @@ function ElasticWaveFD.State(::BackendType, nx::Integer, ny::Integer)
         @zeros(nx, ny + 1), # y-faces
         @zeros(nx, ny), # centres
         @zeros(nx, ny), # centres
-        @zeros(nx, ny), # centres
         @zeros(nx + 1, ny + 1) # vertices
     )
 end
