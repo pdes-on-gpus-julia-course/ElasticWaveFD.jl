@@ -1,58 +1,39 @@
 """
-    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5, ys = 0.0,
-                      xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+    setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, pulse = PointPulse(),
+                      xr = 1.5, yr = 0.0, ttot = 7.0)
 
-Set up the reference case (point pulse in a homogeneous medium) on an `nx × ny` grid: fields,
-material properties, initial displacement and the exact seismograms at the receiver. With a
-[`Distributed`](@ref) backend, `nx × ny` are the local grid's cells and the domain is the global
-grid.
-The source is at `(xs, ys)`, the receiver at `(xr, yr)`. `Aφ` and `Aψ` are the amplitudes of the
-P and S potentials; set one of them to zero for a pure S or pure P source.
+Set up the reference case ([`PointPulse`](@ref) `pulse` in a homogeneous medium) on an `nx × ny`
+grid: fields, material properties, initial displacement and the exact seismograms at the receiver
+`(xr, yr)`. With a [`Distributed`](@ref) backend, `nx × ny` are the local grid's cells and the
+domain is the global grid.
 The exact seismograms are those of an unbounded medium, so they are only valid until the first
 boundary reflection reaches the receiver (see [`first_reflection_time`](@ref)); the defaults end
 before that.
 
 Returns `(s, m, p)`: the [`State`](@ref) `s` and [`Material`](@ref) `m` that the time step
-updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the receiver
-traces `Uxr`, `Uyr` and stencils `rx`, `ry` (`nothing` where another process owns the receiver),
-the exact traces `Uxe`, `Uye` at times `tr`, the [`Grid`](@ref) `grid` and the scalars.
+updates and reads, on `backend`, and a named tuple `p` of what stays on the host: the
+[`Receiver`](@ref) `receiver`, the exact traces `Uxe`, `Uye` at times `tr`, the `pulse`, the
+[`Grid`](@ref) `grid` and the scalars.
 """
-function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx, xs = -1.5,
-        ys = 0.0, xr = 1.5, yr = 0.0, ttot = 7.0, Aφ = 0.15, Aψ = 0.15)
+function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
+        pulse = PointPulse(), xr = 1.5, yr = 0.0, ttot = 7.0)
     # homogeneous medium: density, P- and S-wave velocities (Poisson solid, vp/vs = √3)
-    ρ0 = 1.0
     vp = 1.0
     vs = vp / sqrt(3)
-    # source: P and S potentials φ = Aφ ε / (r² + ε²)^(3/2), same for ψ, U = ∇φ + ∇×ψ, at rest at t = 0
-    ε = 0.3             # pulse width
+    medium = Homogeneous(; ρ = 1.0, vp, vs)
     g = Grid(backend, nx, ny; lx, ly)
-    (; dx, dy, xc, yc, xv, yv) = g
-    # time step: CFL condition of the staggered grid scheme, total time divided in equal steps
-    Δt = 1 / (vp * sqrt(1 / dx^2 + 1 / dy^2)) / 1.1
-    nt = ceil(Int, ttot / Δt)
-    Δt = ttot / nt
-    # receiver: stencils for the bilinear interpolation at the exact receiver position (xr, yr)
-    rx, ry = receiver_stencils(g, xr, yr)
+    Δt, nt = stable_time_step_size(g, vp, ttot)
+    receiver = Receiver(g, xr, yr, nt)
     # fields and homogeneous medium, on `backend`
     s = State(backend, nx, ny)
-    m = Material(backend, nx, ny, ρ0, vp, vs)
-    (; Ux, Uy) = s
-
-    # initial conditions: gradient and curl of the potentials, velocities are zero
-    @. Ux = -3ε * (Aφ * (xv - xs) + Aψ * (yc' - ys)) /
-            ((xv - xs)^2 + (yc' - ys)^2 + ε^2)^(5 / 2)
-    @. Uy = -3ε * (Aφ * (yv' - ys) - Aψ * (xc - xs)) /
-            ((xc - xs)^2 + (yv' - ys)^2 + ε^2)^(5 / 2)
+    m = Material(backend, nx, ny, medium)
+    set_initial!(s, g, initial_displacement(pulse))
     # seismograms
     tr = LinRange(0, ttot, nt + 1)
-    Uxr = fill(NaN, nt + 1)
-    Uyr = fill(NaN, nt + 1)
-    Uxe = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[1] for t in tr]
-    Uye = [U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, xr, yr, t)[2] for t in tr]
-    Uxr[1] = bilinear_interp(Ux, rx)
-    Uyr[1] = bilinear_interp(Uy, ry)
+    Uxe = [U_exact(pulse, vp, vs, xr, yr, t)[1] for t in tr]
+    Uye = [U_exact(pulse, vp, vs, xr, yr, t)[2] for t in tr]
 
-    p = (; Uxr, Uyr, Uxe, Uye, rx, ry, tr, xs, ys, xr, yr, Δt, nt, grid = g)
+    p = (; receiver, Uxe, Uye, tr, pulse, Δt, nt, grid = g)
     return s, m, p
 end
 
@@ -68,9 +49,9 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
     (; backend, dx, dy) = p.grid
-    simulate(backend, s, m, p.Uxr, p.Uyr, p.rx, p.ry, dx, dy, p.Δt, p.nt; nout, callback)
-    L2_errx = norm(p.Uxr - p.Uxe) / norm(p.Uxe)
-    L2_erry = norm(p.Uyr - p.Uye) / norm(p.Uye)
+    simulate(backend, s, m, (p.receiver,), dx, dy, p.Δt, p.nt; nout, callback)
+    L2_errx = norm(p.receiver.Ux - p.Uxe) / norm(p.Uxe)
+    L2_erry = norm(p.receiver.Uy - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)
 end
 

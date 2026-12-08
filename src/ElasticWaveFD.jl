@@ -2,14 +2,18 @@ module ElasticWaveFD
 
 using LinearAlgebra
 
-export State, Material, simulate, step!, U_exact, setup_point_pulse, run_point_pulse,
-       divergence, curl, norm_L2, energy, ThreadsCPU, CUDAGPU, ROCmGPU, Distributed, Grid
+export State, Material, PointPulse, Receiver, simulate, step!, U_exact, setup_point_pulse,
+       run_point_pulse, divergence, curl, norm_L2, energy, ThreadsCPU, CUDAGPU, ROCmGPU,
+       Distributed, Grid
 
 include("backends.jl")
+include("media.jl")
+include("initial_conditions.jl")
 include("fields.jl")
 include("distributed.jl")
 include("math_helpers.jl")
 include("grid.jl")
+include("receivers.jl")
 include("analytic.jl")
 include("simulate.jl")
 include("ThreadsBackend.jl")

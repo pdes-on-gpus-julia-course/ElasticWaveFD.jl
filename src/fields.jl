@@ -16,15 +16,17 @@ struct State{A <: AbstractMatrix}
     τxy::A
 end
 
-"""
-    Material(ρ, vp, vs)
-    Material(backend::Backend, nx, ny, ρ0, vp, vs)
+State(d::Distributed, nx::Integer, ny::Integer) = State(d.backend, nx, ny)
 
-Elastic properties on the staggered grid from the cell-centre density `ρ` and wave speeds `vp`,
-`vs`: `G = ρvs²` and `K = ρvp² - 4G/3` in the centres, `ρ` averaged arithmetically onto the
-interior faces and stored inverted (`_ρx`, `_ρy` = 1/ρ) and `G` harmonically onto the interior 
-vertices (`Gv`). The second constructor is for a homogeneous medium (scalar `ρ0`, `vp`, `vs`) 
-on an `nx × ny` grid on `backend`.
+"""
+    Material(ρ, K, G)
+    Material(backend::Backend, nx, ny, medium::Homogeneous)
+
+Elastic properties on the staggered grid from the cell-centre arrays of density `ρ`, bulk
+modulos `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
+arithmetically onto the interior faces and stored inverted (`_ρx`, `_ρy` = 1/ρ) and `G`
+harmonically onto the interior vertices (`Gv`). The second constructor builds them for
+`medium` on an `nx × ny` grid on `backend`.
 """
 struct Material{A <: AbstractMatrix}
     K::A
@@ -34,9 +36,7 @@ struct Material{A <: AbstractMatrix}
     Gv::A
 end
 
-@views function Material(ρ::AbstractMatrix, vp, vs)
-    G = @. ρ * vs^2
-    K = @. ρ * vp^2 - 4 / 3 * ρ * vs^2
+@views function Material(ρ::AbstractMatrix, K::AbstractMatrix, G::AbstractMatrix)
     _ρx = @. 1.0 / (0.5 * (ρ[1:(end - 1), :] + ρ[2:end, :]))
     _ρy = @. 1.0 / (0.5 * (ρ[:, 1:(end - 1)] + ρ[:, 2:end]))
     Gv = @. 4 / (
@@ -46,4 +46,8 @@ end
         1 / G[2:end, 2:end]
     )
     return Material(K, G, _ρx, _ρy, Gv)
+end
+
+function Material(d::Distributed, nx::Integer, ny::Integer, medium::Homogeneous)
+    return Material(d.backend, nx, ny, medium)
 end

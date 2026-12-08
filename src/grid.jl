@@ -46,18 +46,26 @@ function global_coordinates((nxg, nyg), lx, ly)
 end
 
 """
-    receiver_stencils(g::Grid, xr, yr) -> (rx, ry)
+    set_initial!(s::State, g::Grid, U0)
 
-Stencils of the bilinear interpolation at `(xr, yr)` for `Ux` (on `xv × yc`) and `Uy` (on
-`xc × yv`), in local indices; see [`receiver_stencil`](@ref). A stencil `(i, j)` belongs to the
-owner of global cell `(i, j)`; on every other process it is `nothing`.
+Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `Ux` on
+`xv × yc`, `Uy` on `xc × yv`. Evaluated on the backend of `s`.
 """
-function receiver_stencils(g::Grid, xr, yr)
-    (; xc, yc, xv, yv) = global_coordinates(g.nglobal, g.lx, g.ly)
-    function local_stencil(xg, yg)
-        i, j, wx, wy = receiver_stencil(xg, yg, xr, yr)
-        i, j = i - g.offset[1], j - g.offset[2]
-        return i in g.owned[1] && j in g.owned[2] ? (i, j, wx, wy) : nothing
-    end
-    return local_stencil(xv, yc), local_stencil(xc, yv)
+function set_initial!(s::State, g::Grid, U0)
+    s.Ux .= first.(U0.(g.xv, g.yc'))
+    s.Uy .= last.(U0.(g.xc, g.yv'))
+    return s
+end
+
+"""
+    stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1) -> (Δt, nt)
+
+Time step within the CFL limit of the staggered grid for the P-wave velocity `vpmax`, divided by
+`safety ≥ 1` (else an `ArgumentError`) and shortened so that `nt` equal steps reach `ttot` exactly.
+"""
+function stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1)
+    safety >= 1 || throw(ArgumentError("need safety ≥ 1; got safety = $safety"))
+    Δt = 1 / (vpmax * sqrt(1 / g.dx^2 + 1 / g.dy^2)) / safety
+    nt = ceil(Int, ttot / Δt)
+    return ttot / nt, nt
 end

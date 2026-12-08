@@ -20,8 +20,8 @@ function norm_history(s, m, p)
 end
 
 cases = (
-    (name = "pure P (Aψ = 0)", kw = (Aψ = 0.0,), unwanted = curl),
-    (name = "pure S (Aφ = 0)", kw = (Aφ = 0.0,), unwanted = divergence))
+    (name = "pure P (Aψ = 0)", pulse = PointPulse(; Aψ = 0.0), unwanted = curl),
+    (name = "pure S (Aφ = 0)", pulse = PointPulse(; Aφ = 0.0), unwanted = divergence))
 nxs = [2^i for i in 6:10]
 maxdiv = zeros(length(nxs), length(cases))
 maxrot = zeros(length(nxs), length(cases))
@@ -32,7 +32,7 @@ for (j, c) in enumerate(cases)
     @printf("%6s %12s %12s %8s %18s\n", "nx", "max‖∇⋅U‖", "max‖∇×U‖", "order",
         "max|Uy|/max|Ux|")
     for (i, nx) in enumerate(nxs)
-        s, m, p = setup_point_pulse(backend, nx; c.kw...)
+        s, m, p = setup_point_pulse(backend, nx; c.pulse)
         t, nd, nr = norm_history(s, m, p)
         maxdiv[i, j] = maximum(nd)
         maxrot[i, j] = maximum(nr)
@@ -40,7 +40,8 @@ for (j, c) in enumerate(cases)
         unwanted_val = c.unwanted === curl ? maxrot[:, j] : maxdiv[:, j]
         ord = i == 1 ? "-" : @sprintf("%.2f", log2(unwanted_val[i - 1] / unwanted_val[i]))
         recstr = c.unwanted === curl ?
-                 @sprintf("%.1e", maximum(abs, p.Uyr) / maximum(abs, p.Uxr)) : "-"
+                 @sprintf("%.1e",
+            maximum(abs, p.receiver.Uy) / maximum(abs, p.receiver.Ux)) : "-"
         @printf("%6d %12.3e %12.3e %8s %18s\n", nx, maxdiv[i, j], maxrot[i, j], ord, recstr)
     end
 end

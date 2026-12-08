@@ -1,7 +1,6 @@
-# Included into one module per backend after its `@init_parallel_stencil`, with `ElasticWaveFD`,
-# `State` and `Material` in scope and `const BackendType` set to its `Backend` type: adds
-# `State(BackendType(), nx, ny)` and `Material(BackendType(), nx, ny, ρ0, vp, vs)`, allocated
-# with that backend's `@zeros` and `@fill`.
+# Included into each backend module after its `@init_parallel_stencil` and
+# `const BackendType`: adds the `State` and `Material` constructors for that backend,
+# allocated with its `@zeros` and `@fill`.
 
 function ElasticWaveFD.State(::BackendType, nx::Integer, ny::Integer)
     return State(
@@ -16,6 +15,8 @@ function ElasticWaveFD.State(::BackendType, nx::Integer, ny::Integer)
 end
 
 function ElasticWaveFD.Material(
-        ::BackendType, nx::Integer, ny::Integer, ρ0::Real, vp::Real, vs::Real)
-    return Material(@fill(ρ0, nx, ny), vp, vs)
+        ::BackendType, nx::Integer, ny::Integer, medium::ElasticWaveFD.Homogeneous)
+    return Material(@fill(medium.ρ, nx, ny),
+        @fill(medium.K, nx, ny),
+        @fill(medium.G, nx, ny))
 end
