@@ -1,4 +1,9 @@
 # ElasticWaveFD.jl
+<p align="center">
+  <img src="docs/src/assets/logo.svg" alt="ElasticWaveFD.jl logo" width="180">
+</p>
+
+<h1 align="center">ElasticWaveFD.jl</h1>
 
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![CI](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml?query=branch%3Amain)
