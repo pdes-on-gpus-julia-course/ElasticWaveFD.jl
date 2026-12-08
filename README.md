@@ -1,4 +1,7 @@
 # ElasticWaveFD.jl
+<p align="center">
+  <img src="docs/src/assets/logo.svg" alt="ElasticWaveFD.jl logo" width="180">
+</p>
 
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![CI](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml?query=branch%3Amain)
@@ -52,3 +55,9 @@ using CUDA, ElasticWaveFD
 s, m, p = setup_point_pulse(CUDAGPU(), 1024)
 err = run_point_pulse(s, m, p)
 ```
+
+# Declaration of LLM use
+
+Large language models were used during the development of this package. In particular, Claude (Anthropic) assisted with
+generating plotting scripts, parts of the CI pipeline, and the documentation setup. It was also used to answer questions
+about Julia syntax, troubleshoot syntax errors and help resolve Julia-related issues, particularly when working on Daint.
