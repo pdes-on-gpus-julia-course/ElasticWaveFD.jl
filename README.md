@@ -3,8 +3,6 @@
   <img src="docs/src/assets/logo.svg" alt="ElasticWaveFD.jl logo" width="180">
 </p>
 
-<h1 align="center">ElasticWaveFD.jl</h1>
-
 [![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![CI](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml?query=branch%3Amain)
 [![Code Style: SciML](https://img.shields.io/static/v1?label=code%20style&message=SciML&color=9558b2&labelColor=389826)](https://github.com/SciML/SciMLStyle)
