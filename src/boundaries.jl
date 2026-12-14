@@ -1,0 +1,88 @@
+"""
+    Boundaries(; free_surface = false, absorbing = 0, R = 0.03)
+
+Boundary conditions of the domain `[-lx/2, lx/2] × [-ly/2, ly/2]`. By default, all four walls
+are free slip: nothing moves through a wall and there is no shear stress along it, so the waves
+are reflected completely.
+
+- `free_surface = true`: the top wall `y = ly/2` is traction free (`σyy = τxy = 0`).
+  It moves freely, and Rayleigh waves travel along it.
+- `absorbing = n`: absorbing layers of `n` cells along the walls (except a free surface), in
+  which the velocities are damped, such that the waves leave the domain instead of coming back.
+- `R`: the amplitude that is left of a wave after it has crossed an absorbing layer to the wall
+  and back; it sets the strength of the damping (see [`boundary_parameters`](@ref)).
+"""
+struct Boundaries
+    free_surface::Bool
+    absorbing::Int
+    R::Float64
+    function Boundaries(; free_surface::Bool = false, absorbing::Integer = 0, R::Real = 0.03)
+        absorbing >= 0 || throw(ArgumentError("absorbing = $absorbing: need a width >= 0 cells"))
+        0 < R < 1 || throw(ArgumentError("R = $R: need 0 < R < 1"))
+        return new(free_surface, absorbing, R)
+    end
+end
+
+"""
+    BoundaryParameters
+
+What the time step needs to know about the [`Boundaries`](@ref) on this process, built by
+[`boundary_parameters`](@ref): whether the top wall is a free surface, the width `nb` (cells) and
+the maximum damping rate `η0` of the absorbing layers, and the position of the local grid in the
+global one (`offset`, `nglobal`), as the layers and the free surface are along the walls of the
+global domain. [`FREE_SLIP`](@ref) has neither.
+"""
+struct BoundaryParameters
+    free_surface::Bool
+    nb::Int
+    η0::Float64
+    offset::NTuple{2, Int}
+    nglobal::NTuple{2, Int}
+end
+
+"""
+    FREE_SLIP
+
+[`BoundaryParameters`](@ref) of four free-slip walls: no free surface, no absorbing layers. The
+default of [`step!`](@ref) and [`simulate`](@ref).
+"""
+const FREE_SLIP = BoundaryParameters(false, 0, 0.0, (0, 0), (0, 0))
+
+"""
+    boundary_parameters(b::Boundaries, g::Grid, vpmax) -> BoundaryParameters
+
+The [`BoundaryParameters`](@ref) of `b` on the grid `g`, for waves up to the speed `vpmax`.
+
+In an absorbing layer, the velocity equation gets a damping term, `ρ ∂V/∂t = ∇⋅σ - ρ η V`, with
+the damping rate `η = η0 (d/nb)²` at the depth `d` (cells) into a layer of `nb` cells (summed
+where two layers overlap, in the corners). The quadratic profile starts gently, so that the waves
+enter the layer with little reflection. A wave of speed `c` decays in space at the rate `η/2c`, so
+after crossing a layer of thickness `L = nb Δx` to the wall and back it has the amplitude
+`exp(-∫ η dx / c) = exp(-η0 L / 3c)` left. This is `R` for `η0 = 3 vpmax ln(1/R) / L`; slower
+waves (S) are damped more.
+"""
+function boundary_parameters(b::Boundaries, g::Grid, vpmax)
+    nb = b.absorbing
+    2nb < minimum(g.nglobal) ||
+        throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
+    η0 = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / (nb * min(g.dx, g.dy))
+    return BoundaryParameters(b.free_surface, nb, η0, g.offset, g.nglobal)
+end
+
+# depth of a point at the distance `d` (cells) from a wall into its absorbing layer of `nb`
+# cells: 0 at the inner edge (and outside the layer), 1 at the wall
+@inline layer_depth(d, nb) = max(nb - d, zero(d)) / nb
+
+"""
+    damping_rate(η0, nb, free_surface, dl, dr, db, dt)
+
+Damping rate `η` of the absorbing layers at a point with the distances `dl`, `dr`, `db`, `dt`
+(cells) from the left, right, bottom and top wall: `η0 (px² + py²)` with the depths `px`, `py`
+into the layers along x and y. A free surface on top has no layer.
+"""
+@inline function damping_rate(η0, nb, free_surface, dl, dr, db, dt)
+    nb == 0 && return 0.0
+    px = max(layer_depth(dl, nb), layer_depth(dr, nb))
+    py = free_surface ? layer_depth(db, nb) : max(layer_depth(db, nb), layer_depth(dt, nb))
+    return η0 * (px^2 + py^2)
+end
