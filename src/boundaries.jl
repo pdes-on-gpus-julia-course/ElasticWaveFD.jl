@@ -17,7 +17,8 @@ struct Boundaries
     absorbing::Int
     R::Float64
     function Boundaries(; free_surface::Bool = false, absorbing::Integer = 0, R::Real = 0.03)
-        absorbing >= 0 || throw(ArgumentError("absorbing = $absorbing: need a width >= 0 cells"))
+        absorbing >= 0 ||
+            throw(ArgumentError("absorbing = $absorbing: need a width >= 0 cells"))
         0 < R < 1 || throw(ArgumentError("R = $R: need 0 < R < 1"))
         return new(free_surface, absorbing, R)
     end
