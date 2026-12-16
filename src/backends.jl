@@ -1,6 +1,6 @@
 """
-Backend the fields live on. Each device type has a backend module, the kernels compiled with
-that ParallelStencil backend, which adds its methods (`State(backend, nx, ny)`, `step!`).
+Backend the fields live on. Each device type has a backend module, compiled with that
+ParallelStencil backend, which adds the constructors that allocate on it and `step!`.
 """
 abstract type Backend end
 
@@ -18,7 +18,8 @@ struct ROCmGPU <: Backend end
 
 `backend` on each process of a grid split by ImplicitGlobalGrid; needs
 `using ImplicitGlobalGrid`, with `init_global_grid(nx, ny, 1)` where `nx`, `ny` (cells
-including halos) are the local grid sizes.
+including halos) are the local grid sizes. Fields built for it (`State`, `Material`) are
+the local arrays of this process, allocated on `backend` with these sizes.
 
 `hide_communication` are the widths of the boundary strips (ParallelStencil's
 `boundary_width`) that the velocity update computes first, such that the halo exchange

@@ -22,11 +22,11 @@ function visualize_point_pulse(s, m, p; nvis = 10)
     plt = (
         heatmap!(ax[1], xv, yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
         heatmap!(ax[2], xc, yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
-        lines!(ax[3], p.tr, p.Uxr; label = "numerical"),
-        lines!(ax[4], p.tr, p.Uyr; label = "numerical"))
+        lines!(ax[3], p.tr, p.receiver.Ux; label = "numerical"),
+        lines!(ax[4], p.tr, p.receiver.Uy; label = "numerical"))
     for i in 1:2
-        scatter!(ax[i], [p.xs], [p.ys]; color = :black, marker = :star5)
-        scatter!(ax[i], [p.xr], [p.yr]; color = :black, marker = :dtriangle)
+        scatter!(ax[i], [p.pulse.xs], [p.pulse.ys]; color = :black, marker = :star5)
+        scatter!(ax[i], [p.receiver.x], [p.receiver.y]; color = :black, marker = :dtriangle)
         Colorbar(fig[i, 1][1, 2], plt[i])
     end
     for (i, Ue) in ((3, p.Uxe), (4, p.Uye))
@@ -42,8 +42,8 @@ function visualize_point_pulse(s, m, p; nvis = 10)
         s, m, p; nout = nvis, callback = (it, t) -> begin
             plt[1][3] = Array(s.Ux)
             plt[2][3] = Array(s.Uy)
-            plt[3][2] = p.Uxr
-            plt[4][2] = p.Uyr
+            plt[3][2] = p.receiver.Ux
+            plt[4][2] = p.receiver.Uy
             recordframe!(anim)
         end)
 

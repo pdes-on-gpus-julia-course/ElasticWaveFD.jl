@@ -38,8 +38,8 @@ function convergence_table(name, src, rec, ttot)
     @printf("%6s %12s %8s %12s %8s\n", "nx", "err Ux", "ratio", "err Uy", "ratio")
     ex, ey = zeros(length(nxs)), zeros(length(nxs))
     for (i, nx) in enumerate(nxs)
-        e = run_point_pulse(
-            backend, nx; xs = src[1], ys = src[2], xr = rec[1], yr = rec[2], ttot)
+        e = run_point_pulse(backend, nx;
+            pulse = PointPulse(; xs = src[1], ys = src[2]), xr = rec[1], yr = rec[2], ttot)
         ex[i], ey[i] = e.L2_errx, e.L2_erry
         qx = i == 1 ? "-" : @sprintf("%.2f", ex[i - 1] / ex[i])
         qy = i == 1 ? "-" : @sprintf("%.2f", ey[i - 1] / ey[i])

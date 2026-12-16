@@ -17,7 +17,7 @@ const nx, ny = (nxg - 2) ÷ dimx + 2, (nxg - 2) ÷ dimy + 2
 
 # serial reference on the same backend, so that the runs agree up to round-off
 const ref = let (s, m, p) = setup_point_pulse(backend, nxg)
-    (; err = run_point_pulse(s, m, p), p.Uxr, p.Uyr)
+    (; err = run_point_pulse(s, m, p), p.receiver)
 end
 
 me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = true)
@@ -29,8 +29,9 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
         s, m, p = setup_point_pulse(Distributed(backend; hide_communication = widths), nx, ny)
         err = run_point_pulse(s, m, p)
         # every process gets the full traces, equal to the serial run up to round-off
-        @test maximum(abs, p.Uxr - ref.Uxr) < 1e-12 * maximum(abs, ref.Uxr)
-        @test maximum(abs, p.Uyr - ref.Uyr) < 1e-12 * maximum(abs, ref.Uyr)
+        r, r_ref = p.receiver, ref.receiver
+        @test maximum(abs, r.Ux - r_ref.Ux) < 1e-12 * maximum(abs, r_ref.Ux)
+        @test maximum(abs, r.Uy - r_ref.Uy) < 1e-12 * maximum(abs, r_ref.Uy)
         @test err.L2_errx ≈ ref.err.L2_errx rtol = 1e-10
         @test err.L2_erry ≈ ref.err.L2_erry rtol = 1e-10
     end

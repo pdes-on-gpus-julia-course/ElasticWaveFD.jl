@@ -1,9 +1,3 @@
-# Fields of a `Distributed` backend are allocated like those of the backend it wraps.
-State(d::Distributed, nx::Integer, ny::Integer) = State(d.backend, nx, ny)
-function Material(d::Distributed, nx::Integer, ny::Integer, ρ0::Real, vp::Real, vs::Real)
-    return Material(d.backend, nx, ny, ρ0, vp, vs)
-end
-
 """
     active_processes() -> Integer
 

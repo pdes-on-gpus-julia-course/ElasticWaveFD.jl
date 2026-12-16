@@ -8,17 +8,16 @@ Here as a generic function such that backends can specialize for their array typ
 function step! end
 
 """
-    simulate(backend::Backend, s::State, m::Material, Uxr, Uyr, rx, ry, dx, dy, Δt, nt;
-             nout, callback)
+    simulate(backend::Backend, s::State, m::Material, receivers, dx, dy, Δt, nt; nout, callback)
 
-Advance `s` in place for `nt` steps of `Δt`, recording the receiver seismograms into `Uxr`, `Uyr`;
-every `nout` steps and after the last one, call `callback(it, t)`. `backend` is the one `s`
-lives on. A process whose stencil `rx` or `ry` is `nothing` records zeros; the traces are summed
-over all processes at the end.
+Advance `s` in place for `nt` steps of `Δt`, recording each [`Receiver`](@ref) in `receivers` at
+the start and after every step; every `nout` steps and after the last one, call
+`callback(it, t)`. `backend` is the one `s` lives on. A process that does not own a receiver
+records zeros; the traces are summed over all processes at the end.
 """
 function simulate(
-        backend::Backend, s::State, m::Material, Uxr, Uyr, rx, ry, dx, dy, Δt, nt;
-        nout, callback)
+        backend::Backend, s::State, m::Material, receivers, dx, dy, Δt, nt; nout, callback)
+    foreach(r -> record!(r, s, 0), receivers)
     t = 0.0
     for it in 1:nt
         # first step is a half step: V = 0 at t = 0, the velocities live at t + Δt/2
@@ -26,13 +25,12 @@ function simulate(
         step!(backend, s, m, dx, dy, Δt, ΔtV)
         t += Δt
         # record seismograms
-        Uxr[it + 1] = bilinear_interp(s.Ux, rx)
-        Uyr[it + 1] = bilinear_interp(s.Uy, ry)
+        foreach(r -> record!(r, s, it), receivers)
         # callback function every nout steps (e.g. visualisation) and after the last step
         if it % nout == 0 || it == nt
             callback(it, t)
         end
     end
-    combine_traces!(backend, Uxr, Uyr)
+    foreach(r -> combine_traces!(backend, r.Ux, r.Uy), receivers)
     return
 end

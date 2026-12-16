@@ -10,11 +10,13 @@ function dpot_dr_r(A, c, ε, r, t)
 end
 
 """
-    U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, x, y, t) -> (Ux, Uy)
+    U_exact(pulse::PointPulse, vp, vs, x, y, t) -> (Ux, Uy)
 
-Exact displacement `U = ∇ϕ + ∇×(ψ e_z)` of a point pulse located at (xs,ys) in a homogeneous medium.
+Exact displacement `U = ∇ϕ + ∇×(ψ e_z)` of `pulse` in an unbounded homogeneous medium with P- and
+S-wave velocities `vp` and `vs`.
 """
-function U_exact(xs, ys, vp, vs, Aφ, Aψ, ε, x, y, t)
+function U_exact(pulse::PointPulse, vp, vs, x, y, t)
+    (; xs, ys, ε, Aφ, Aψ) = pulse
     rx, ry = x - xs, y - ys
     r = sqrt(rx^2 + ry^2)
     φr = dpot_dr_r(Aφ, vp, ε, r, t)
