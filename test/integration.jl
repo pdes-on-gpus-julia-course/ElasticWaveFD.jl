@@ -13,7 +13,7 @@ receiver seismograms).
 """
 function max_norms(nx; kw...)
     s, m, p = setup_point_pulse(backend, nx; kw...)
-    (; dx, dy) = p.grid
+    dx, dy = p.grid.d
     ndiv() = norm_L2(divergence(s.Ux, s.Uy, dx, dy), dx, dy)
     ncur() = norm_L2(curl(s.Ux, s.Uy, dx, dy), dx, dy)
     md, mc = Ref(ndiv()), Ref(ncur())
@@ -124,7 +124,7 @@ end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
         s, m, p = setup_point_pulse(backend, 128; ttot = 50.0)
-        _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
+        _dx, _dy = 1.0 ./ p.grid.d
         E0 = energy(s, m, _dx, _dy).E
         E = Float64[]
         run_point_pulse(s, m, p; nout = 1,
@@ -138,7 +138,7 @@ end
     @testset "Boundaries" begin
         # initial energy and the energy after every step
         function energies(s, m, p)
-            _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
+            _dx, _dy = 1.0 ./ p.grid.d
             E0 = energy(s, m, _dx, _dy).E
             E = Float64[]
             run_point_pulse(s, m, p; nout = 1,
@@ -168,7 +168,7 @@ end
             # layers on the other walls, and receivers on the surface
             nx, ny, lx, ly, ttot = 512, 256, 16.0, 8.0, 12.0
             vp, vs = 1.0, 1 / sqrt(3)
-            g = Grid(backend, nx, ny; lx, ly)
+            g = Grid(backend, (nx, ny); l = (lx, ly))
             Δt, nt = ElasticWaveFD.stable_time_step_size(g, vp, ttot)
             pulse = PointPulse(; xs = -5.0, ys = ly / 2 - 0.4)
             s = State(backend, nx, ny)
@@ -178,7 +178,7 @@ end
                 Boundaries(; free_surface = true, absorbing = 40), g, vp)
             xr = [-3.0, -2.0, -1.0, 0.0, 1.0]
             receivers = [Receiver(g, x, ly / 2, nt) for x in xr]
-            simulate(backend, s, m, receivers, g.dx, g.dy, Δt, nt;
+            simulate(backend, s, m, receivers, g.d..., Δt, nt;
                 nout = nt, callback = (it, t) -> nothing, boundary = b)
             # the Rayleigh wave is the largest vertical motion on the surface after the S wave
             t = range(0, ttot; length = nt + 1)

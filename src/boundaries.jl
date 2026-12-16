@@ -66,7 +66,7 @@ function boundary_parameters(b::Boundaries, g::Grid, vpmax)
     nb = b.absorbing
     2nb < minimum(g.nglobal) ||
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
-    η0 = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / (nb * min(g.dx, g.dy))
+    η0 = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / (nb * minimum(g.d))
     return BoundaryParameters(b.free_surface, nb, η0, g.offset, g.nglobal)
 end
 

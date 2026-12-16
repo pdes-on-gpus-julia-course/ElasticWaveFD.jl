@@ -21,7 +21,7 @@ the halo exchange of one that stops early never completes.
 """
 function time_per_step(backend, nx, nt, nwarm, comm)
     s, m, p = setup_point_pulse(backend, nx)
-    (; dx, dy) = p.grid
+    dx, dy = p.grid.d
     for _ in 1:nwarm
         step!(backend, s, m, dx, dy, p.Δt, p.Δt)
     end

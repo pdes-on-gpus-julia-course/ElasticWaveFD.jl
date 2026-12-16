@@ -10,7 +10,7 @@ Run the point pulse set up by `setup_point_pulse` and record the L2 norms of the
 the curl after every step.
 """
 function norm_history(s, m, p)
-    (; dx, dy) = p.grid
+    dx, dy = p.grid.d
     ndiv() = norm_L2(divergence(s.Ux, s.Uy, dx, dy), dx, dy)
     nrot() = norm_L2(curl(s.Ux, s.Uy, dx, dy), dx, dy)
     t, d, r = [0.0], [ndiv()], [nrot()]

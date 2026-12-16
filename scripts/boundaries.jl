@@ -18,7 +18,7 @@ cases = (
 
 runs = map(cases) do (name, boundaries)
     s, m, p = setup_point_pulse(backend, nx; pulse, ttot, boundaries)
-    _dx, _dy = 1 / p.grid.dx, 1 / p.grid.dy
+    _dx, _dy = 1 ./ p.grid.d
     E0 = energy(s, m, _dx, _dy).E
     t, E = [0.0], [1.0]
     snap = Ref{Union{Nothing, Matrix{Float64}}}(nothing)
@@ -50,7 +50,8 @@ Axis at the figure position `pos` for the run `r`, with the source, the inner ed
 absorbing layers (none along a free surface) and the free surface marked.
 """
 function boundary_axis(pos, r, title)
-    (; lx, ly, dx) = r.p.grid
+    (lx, ly) = r.p.grid.l
+    dx = r.p.grid.d[1]
     ax = Axis(pos; aspect = DataAspect(), title)
     scatter!(ax, [pulse.xs], [pulse.ys]; color = :black, marker = :star5)
     if r.boundaries.absorbing > 0
@@ -88,7 +89,7 @@ Ua = 0.5 * maximum(abs, first(runs).snap)
 fig = Figure(size = (1200, 780))
 for (j, r) in enumerate(runs)
     ax = boundary_axis(fig[1, j], r, "$(r.name): Uy at t ≈ $t_snap")
-    (; xc, yv) = r.p.grid
+    xc, yv = r.p.grid.c[1], r.p.grid.v[2]
     hm = heatmap!(ax, xc, yv, r.snap; colormap = :vik, colorrange = (-Ua, Ua))
     translate!(hm, 0, 0, -1)    # below the markers
 end
@@ -101,7 +102,7 @@ k = Observable(1)
 fig = Figure(size = (1200, 780))
 for (j, r) in enumerate(runs)
     ax = boundary_axis(fig[1, j], r, r.name)
-    (; xc, yv) = r.p.grid
+    xc, yv = r.p.grid.c[1], r.p.grid.v[2]
     hm = heatmap!(ax, xc, yv, @lift(r.frames[$k]); colormap = :vik, colorrange = (-Ua, Ua))
     translate!(hm, 0, 0, -1)
 end

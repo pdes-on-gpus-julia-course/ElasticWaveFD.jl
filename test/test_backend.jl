@@ -29,10 +29,10 @@ end
 @testset "initial displacement on the backend" begin
     U0 = (x, y) -> (x + 2y, x * y^2)
     # nx ≠ ny, so that swapped coordinates change a size
-    g = Grid(backend, 5, 3)
+    g = Grid(backend, (5, 3))
     s = ElasticWaveFD.set_initial!(State(backend, 5, 3), g, U0)
-    @test Array(s.Ux) ≈ [U0(x, y)[1] for x in g.xv, y in g.yc]
-    @test Array(s.Uy) ≈ [U0(x, y)[2] for x in g.xc, y in g.yv]
+    @test Array(s.Ux) ≈ [U0(x, y)[1] for x in g.v[1], y in g.c[2]]
+    @test Array(s.Uy) ≈ [U0(x, y)[2] for x in g.c[1], y in g.v[2]]
 end
 
 @testset "step! on the backend matches the CPU" begin
@@ -45,8 +45,8 @@ end
     s, m, p = setup_point_pulse(backend, N)
     @test s.Ux isa mod.Data.Array && m.K isa mod.Data.Array
     ElasticWaveFD.step!(
-        ThreadsCPU(), s_cpu, m_cpu, p_cpu.grid.dx, p_cpu.grid.dy, p_cpu.Δt, p_cpu.Δt / 2)
-    ElasticWaveFD.step!(backend, s, m, p.grid.dx, p.grid.dy, p.Δt, p.Δt / 2)
+        ThreadsCPU(), s_cpu, m_cpu, p_cpu.grid.d..., p_cpu.Δt, p_cpu.Δt / 2)
+    ElasticWaveFD.step!(backend, s, m, p.grid.d..., p.Δt, p.Δt / 2)
     @test Array(s.Ux) ≈ s_cpu.Ux
     @test Array(s.Uy) ≈ s_cpu.Uy
 end

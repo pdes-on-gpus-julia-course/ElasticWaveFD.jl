@@ -21,7 +21,7 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
     vp = 1.0
     vs = vp / sqrt(3)
     medium = Homogeneous(; ρ = 1.0, vp, vs)
-    g = Grid(backend, nx, ny; lx, ly)
+    g = Grid(backend, (nx, ny); l = (lx, ly))
     Δt, nt = stable_time_step_size(g, vp, ttot)
     receiver = Receiver(g, xr, yr, nt)
     boundary = boundary_parameters(boundaries, g, vp)
@@ -49,8 +49,8 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 """
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
-    (; backend, dx, dy) = p.grid
-    simulate(backend, s, m, (p.receiver,), dx, dy, p.Δt, p.nt; nout, callback, p.boundary)
+    (; backend, d) = p.grid
+    simulate(backend, s, m, (p.receiver,), d..., p.Δt, p.nt; nout, callback, p.boundary)
     L2_errx = norm(p.receiver.Ux - p.Uxe) / norm(p.Uxe)
     L2_erry = norm(p.receiver.Uy - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)

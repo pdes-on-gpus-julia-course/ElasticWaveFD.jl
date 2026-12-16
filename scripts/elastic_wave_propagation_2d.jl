@@ -12,7 +12,8 @@ Returns the relative L2 errors `(; L2_errx, L2_erry)`.
 """
 function visualize_point_pulse(s, m, p; nvis = 10)
     Ua = 1.1 * max(maximum(abs, p.Uxe), maximum(abs, p.Uye))
-    (; xc, yc, xv, yv) = p.grid
+    xc, yc = p.grid.c
+    xv, yv = p.grid.v
 
     fig = Figure(size = (1000, 800))
     ax = (Axis(fig[1, 1][1, 1]; aspect = DataAspect(), title = "Ux"),
