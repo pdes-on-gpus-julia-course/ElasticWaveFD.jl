@@ -49,8 +49,7 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 """
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
-    (; backend, dx, dy) = p.grid
-    simulate(backend, s, m, (p.receiver,), dx, dy, p.Δt, p.nt; nout, callback, p.boundary)
+    simulate(s, m, p.grid, (p.receiver,), p.Δt, p.nt; nout, callback, p.boundary)
     L2_errx = norm(p.receiver.Ux - p.Uxe) / norm(p.Uxe)
     L2_erry = norm(p.receiver.Uy - p.Uye) / norm(p.Uye)
     return (; L2_errx, L2_erry)

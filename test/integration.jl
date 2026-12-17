@@ -178,7 +178,7 @@ end
                 Boundaries(; free_surface = true, absorbing = 40), g, vp)
             xr = [-3.0, -2.0, -1.0, 0.0, 1.0]
             receivers = [Receiver(g, x, ly / 2, nt) for x in xr]
-            simulate(backend, s, m, receivers, g.dx, g.dy, Δt, nt;
+            simulate(s, m, g, receivers, Δt, nt;
                 nout = nt, callback = (it, t) -> nothing, boundary = b)
             # the Rayleigh wave is the largest vertical motion on the surface after the S wave
             t = range(0, ttot; length = nt + 1)
