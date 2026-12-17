@@ -3,37 +3,36 @@ lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
 hi(A, k) = selectdim(A, k, 2:size(A, k))
 
 """
-    divergence(Ux, Uy, dx, dy) -> θ
+    divergence(U::NTuple{N}, d::NTuple{N}) -> θ
 
-Discrete divergence `∇⋅U = ∂Ux/∂x + ∂Uy/∂y` of the staggered displacement field, located in the
-cell centres (`nx × ny`). This is the volumetric strain, the P-wave part of the motion.
+Discrete divergence `∇⋅U = Σₖ ∂U[k]/∂xₖ` of the staggered displacement field, located in the
+cell centres. This is the volumetric strain, the P-wave part of the motion.
 """
-@views function divergence(Ux, Uy, dx, dy)
-    return @. (Ux[2:end, :] - Ux[1:(end - 1), :]) / dx +
-              (Uy[:, 2:end] - Uy[:, 1:(end - 1)]) / dy
+function divergence(U::NTuple{N}, d::NTuple{N}) where {N}
+    return sum(ntuple(k -> (hi(U[k], k) .- lo(U[k], k)) ./ d[k], N))
 end
 
 """
-    curl(Ux, Uy, dx, dy) -> ω
+    curl(U::NTuple{2}, d::NTuple{2}) -> ω
 
 Discrete curl `(∇×U) = ∂Uy/∂x - ∂Ux/∂y` of the staggered displacement field, located in the
 interior vertices (`(nx-1) × (ny-1)`). This is the rotation, the S-wave part of the motion.
 """
-@views function curl(Ux, Uy, dx, dy)
+@views function curl((Ux, Uy)::NTuple{2}, (dx, dy)::NTuple{2})
     return @. (Uy[2:end, 2:(end - 1)] - Uy[1:(end - 1), 2:(end - 1)]) / dx -
               (Ux[2:(end - 1), 2:end] - Ux[2:(end - 1), 1:(end - 1)]) / dy
 end
 
 """
-    norm_L2(A, dx, dy)
+    norm_L2(A, d)
 
-Helper function to compute the discrete L2 norm `√(∫ A² dA)` of a grid function with cell size `dx × dy`. This is used
+Helper function to compute the discrete L2 norm `√(∫ A² dA)` of a grid function with cell size `d`. This is used
 to compare the curl and the divergence which live on grids of different size (centres, vertices).
 """
-norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
+norm_L2(A, d) = sqrt(prod(d)) * norm(A)
 
 """
-    energy(s::State{2}, m::Material{2}, _dx, _dy) -> (; E, Ek, Ep)
+    energy(s::State{2}, m::Material{2}, d::NTuple{2}) -> (; E, Ek, Ep)
 
 Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
 
@@ -44,7 +43,8 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(s::State{2}, m::Material{2}, _dx, _dy)
+@views function energy(s::State{2}, m::Material{2}, d::NTuple{2})
+    _dx, _dy = 1 ./ d
     (Ux, Uy), (Vx, Vy) = s.U, s.V
     (; K, G) = m
     (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
