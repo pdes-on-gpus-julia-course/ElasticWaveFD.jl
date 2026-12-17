@@ -46,18 +46,6 @@ function global_coordinates((nxg, nyg), lx, ly)
 end
 
 """
-    set_initial!(s::State, g::Grid, U0)
-
-Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `Ux` on
-`xv × yc`, `Uy` on `xc × yv`. Evaluated on the backend of `s`.
-"""
-function set_initial!(s::State, g::Grid, U0)
-    s.Ux .= first.(U0.(g.xv, g.yc'))
-    s.Uy .= last.(U0.(g.xc, g.yv'))
-    return s
-end
-
-"""
     stable_time_step_size(g::Grid, vpmax, ttot; safety = 1.1) -> (Δt, nt)
 
 Time step within the CFL limit of the staggered grid for the P-wave velocity `vpmax`, divided by
