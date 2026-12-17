@@ -2,21 +2,18 @@
 # `const BackendType`: adds the `State` and `Material` constructors for that backend,
 # allocated with its `@zeros` and `@fill`.
 
-function ElasticWaveFD.State(::BackendType, nx::Integer, ny::Integer)
+function ElasticWaveFD.State(::BackendType, n::NTuple{N, Integer}) where {N}
+    # zeros with one node more along each axis in dims
+    staggered(dims...) = @zeros(ntuple(k -> ifelse(k in dims, n[k] + 1, n[k]), N)...)
     return State(
-        @zeros(nx + 1, ny), # x-faces
-        @zeros(nx, ny + 1), # y-faces
-        @zeros(nx + 1, ny), # x-faces
-        @zeros(nx, ny + 1), # y-faces
-        @zeros(nx, ny), # centres
-        @zeros(nx, ny), # centres
-        @zeros(nx + 1, ny + 1) # vertices
-    )
+        ntuple(k -> staggered(k), N), # U
+        ntuple(k -> staggered(k), N), # V
+        ntuple(_ -> staggered(), N),  # σ
+        map(dims -> staggered(dims...),
+            ElasticWaveFD.shear_axes(Val(N)))) # τ
 end
 
 function ElasticWaveFD.Material(
-        ::BackendType, nx::Integer, ny::Integer, medium::ElasticWaveFD.Homogeneous)
-    return Material(@fill(medium.ρ, nx, ny),
-        @fill(medium.K, nx, ny),
-        @fill(medium.G, nx, ny))
+        ::BackendType, n::NTuple{N, Integer}, medium::ElasticWaveFD.Homogeneous) where {N}
+    return Material(@fill(medium.ρ, n...), @fill(medium.K, n...), @fill(medium.G, n...))
 end

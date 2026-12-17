@@ -47,12 +47,12 @@ end
 """
     set_initial!(s::State, g::Grid{2}, U0)
 
-Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `Ux` on
-`v[1] × c[2]`, `Uy` on `c[1] × v[2]`. Evaluated on the backend of `s`.
+Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `U[1]` on
+`v[1] × c[2]`, `U[2]` on `c[1] × v[2]`. Evaluated on the backend of `s`.
 """
 function set_initial!(s::State, g::Grid{2}, U0)
-    s.Ux .= first.(U0.(g.v[1], g.c[2]'))
-    s.Uy .= last.(U0.(g.c[1], g.v[2]'))
+    s.U[1] .= first.(U0.(g.v[1], g.c[2]'))
+    s.U[2] .= last.(U0.(g.c[1], g.v[2]'))
     return s
 end
 

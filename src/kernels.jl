@@ -102,11 +102,12 @@ end
     return
 end
 
-function ElasticWaveFD.step!(backend::ElasticWaveFD.Backend, s::State{<:Data.Array},
-        m::Material{<:Data.Array}, dx, dy, Δt, ΔtV,
+function ElasticWaveFD.step!(backend::ElasticWaveFD.Backend, s::State{2, 1, <:Data.Array},
+        m::Material{2, 1, <:Data.Array}, dx, dy, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP)
-    (; Ux, Uy, Vx, Vy, σxx, σyy, τxy) = s
-    (; K, G, _ρx, _ρy, Gv) = m
+    (Ux, Uy), (Vx, Vy), (σxx, σyy), (τxy,) = s.U, s.V, s.σ, s.τ
+    (; K, G) = m
+    (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
     _dx, _dy = 1 / dx, 1 / dy
     nx, ny = size(σxx)
     @parallel (1:nx, 1:ny) stresses!(σxx, σyy, τxy, Ux, Uy, K, G, Gv, _dx, _dy)

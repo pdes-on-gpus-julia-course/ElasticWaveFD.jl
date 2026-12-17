@@ -43,7 +43,7 @@ end
 Record the displacements of `s` at time level `it` (counted from 0) into the traces of `r`.
 """
 function record!(r::Receiver, s::State, it)
-    r.Ux[it + 1] = bilinear_interp(s.Ux, r.rx)
-    r.Uy[it + 1] = bilinear_interp(s.Uy, r.ry)
+    r.Ux[it + 1] = bilinear_interp(s.U[1], r.rx)
+    r.Uy[it + 1] = bilinear_interp(s.U[2], r.ry)
     return r
 end

@@ -13,9 +13,8 @@ receiver seismograms).
 """
 function max_norms(nx; kw...)
     s, m, p = setup_point_pulse(backend, nx; kw...)
-    dx, dy = p.grid.d
-    ndiv() = norm_L2(divergence(s.Ux, s.Uy, dx, dy), dx, dy)
-    ncur() = norm_L2(curl(s.Ux, s.Uy, dx, dy), dx, dy)
+    ndiv() = norm_L2(divergence(s.U..., p.grid.d...), p.grid.d...)
+    ncur() = norm_L2(curl(s.U..., p.grid.d...), p.grid.d...)
     md, mc = Ref(ndiv()), Ref(ncur())
     run_point_pulse(s, m, p; nout = 1,
         callback = (it, t) -> (md[] = max(md[], ndiv()); mc[] = max(mc[], ncur())))
@@ -171,9 +170,9 @@ end
             g = Grid(backend, (nx, ny); l = (lx, ly))
             Δt, nt = ElasticWaveFD.stable_time_step_size(g, vp, ttot)
             pulse = PointPulse(; xs = -5.0, ys = ly / 2 - 0.4)
-            s = State(backend, nx, ny)
+            s = State(backend, (nx, ny))
             ElasticWaveFD.set_initial!(s, g, ElasticWaveFD.initial_displacement(pulse))
-            m = Material(backend, nx, ny, ElasticWaveFD.Homogeneous(; vp, vs))
+            m = Material(backend, (nx, ny), ElasticWaveFD.Homogeneous(; vp, vs))
             b = ElasticWaveFD.boundary_parameters(
                 Boundaries(; free_surface = true, absorbing = 40), g, vp)
             xr = [-3.0, -2.0, -1.0, 0.0, 1.0]

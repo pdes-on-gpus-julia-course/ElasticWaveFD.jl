@@ -21,8 +21,8 @@ function visualize_point_pulse(s, m, p; nvis = 10)
         Axis(fig[1, 2]; title = "Ux at the receiver"),
         Axis(fig[2, 2]; title = "Uy at the receiver", xlabel = "t"))
     plt = (
-        heatmap!(ax[1], xv, yc, Array(s.Ux); colormap = :vik, colorrange = (-Ua, Ua)),
-        heatmap!(ax[2], xc, yv, Array(s.Uy); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[1], xv, yc, Array(s.U[1]); colormap = :vik, colorrange = (-Ua, Ua)),
+        heatmap!(ax[2], xc, yv, Array(s.U[2]); colormap = :vik, colorrange = (-Ua, Ua)),
         lines!(ax[3], p.tr, p.receiver.Ux; label = "numerical"),
         lines!(ax[4], p.tr, p.receiver.Uy; label = "numerical"))
     for i in 1:2
@@ -41,8 +41,8 @@ function visualize_point_pulse(s, m, p; nvis = 10)
 
     err = run_point_pulse(
         s, m, p; nout = nvis, callback = (it, t) -> begin
-            plt[1][3] = Array(s.Ux)
-            plt[2][3] = Array(s.Uy)
+            plt[1][3] = Array(s.U[1])
+            plt[2][3] = Array(s.U[2])
             plt[3][2] = p.receiver.Ux
             plt[4][2] = p.receiver.Uy
             recordframe!(anim)

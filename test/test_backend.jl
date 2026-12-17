@@ -18,21 +18,25 @@ using Test
     end
 end
 
-@testset "State on the backend" begin
-    # nx ≠ ny, so that a swapped dimension changes a size
-    s = State(backend, 5, 3)
-    @test size.((s.Ux, s.Uy, s.Vx, s.Vy, s.σxx, s.σyy, s.τxy)) ==
-          ((6, 3), (5, 4), (6, 3), (5, 4), (5, 3), (5, 3), (6, 4))
-    @test all(iszero, (s.Ux, s.Uy, s.Vx, s.Vy, s.σxx, s.σyy, s.τxy))
+# all sizes differ, so that a swapped axis changes a size
+state_sizes = (
+    ((5, 3), ((6, 3), (5, 4)), ((6, 4),)),
+    ((5, 3, 4), ((6, 3, 4), (5, 4, 4), (5, 3, 5)), ((6, 4, 4), (6, 3, 5), (5, 4, 5))))
+@testset "State on the backend in $(length(n))D" for (n, faces, edges) in state_sizes
+    s = State(backend, n)
+    @test size.(s.U) == size.(s.V) == faces
+    @test all(==(n), size.(s.σ))
+    @test size.(s.τ) == edges
+    @test all(iszero, (s.U..., s.V..., s.σ..., s.τ...))
 end
 
 @testset "initial displacement on the backend" begin
     U0 = (x, y) -> (x + 2y, x * y^2)
     # nx ≠ ny, so that swapped coordinates change a size
     g = Grid(backend, (5, 3))
-    s = ElasticWaveFD.set_initial!(State(backend, 5, 3), g, U0)
-    @test Array(s.Ux) ≈ [U0(x, y)[1] for x in g.v[1], y in g.c[2]]
-    @test Array(s.Uy) ≈ [U0(x, y)[2] for x in g.c[1], y in g.v[2]]
+    s = ElasticWaveFD.set_initial!(State(backend, (5, 3)), g, U0)
+    @test Array(s.U[1]) ≈ [U0(x, y)[1] for x in g.v[1], y in g.c[2]]
+    @test Array(s.U[2]) ≈ [U0(x, y)[2] for x in g.c[1], y in g.v[2]]
 end
 
 @testset "step! on the backend matches the CPU" begin
@@ -43,10 +47,10 @@ end
     N = 64
     s_cpu, m_cpu, p_cpu = setup_point_pulse(ThreadsCPU(), N)
     s, m, p = setup_point_pulse(backend, N)
-    @test s.Ux isa mod.Data.Array && m.K isa mod.Data.Array
+    @test s.U[1] isa mod.Data.Array && m.K isa mod.Data.Array
     ElasticWaveFD.step!(
         ThreadsCPU(), s_cpu, m_cpu, p_cpu.grid.d..., p_cpu.Δt, p_cpu.Δt / 2)
     ElasticWaveFD.step!(backend, s, m, p.grid.d..., p.Δt, p.Δt / 2)
-    @test Array(s.Ux) ≈ s_cpu.Ux
-    @test Array(s.Uy) ≈ s_cpu.Uy
+    @test Array(s.U[1]) ≈ s_cpu.U[1]
+    @test Array(s.U[2]) ≈ s_cpu.U[2]
 end

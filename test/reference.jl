@@ -29,7 +29,7 @@ using Test
     @test p.nt == 349
     got = Dict{Int, Tuple{Float64, Float64}}()
     err = run_point_pulse(s, m, p; nout = 10,
-        callback = (it, t) -> (got[it] = (maximum(abs, s.Ux), maximum(abs, s.Uy))))
+        callback = (it, t) -> (got[it] = (maximum(abs, s.U[1]), maximum(abs, s.U[2]))))
 
     @test sort(collect(keys(got))) == sort(collect(keys(ref)))
     for it in sort(collect(keys(ref)))

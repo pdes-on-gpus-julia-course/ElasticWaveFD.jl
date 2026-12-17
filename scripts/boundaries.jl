@@ -25,7 +25,7 @@ runs = map(cases) do (name, boundaries)
     # frames of Uy for the video, every nvis steps (a multiple of nout); Float32 to save memory
     nout = 5
     nvis = nout * max(1, p.nt ÷ (nout * nframes))
-    tf, frames = [0.0], [Array{Float32}(Array(s.Uy))]
+    tf, frames = [0.0], [Array{Float32}(Array(s.U[2]))]
     run_point_pulse(s,
         m,
         p;
@@ -33,10 +33,10 @@ runs = map(cases) do (name, boundaries)
         callback = (it, ti) -> begin
             push!(t, ti)
             push!(E, energy(s, m, _dx, _dy).E / E0)
-            isnothing(snap[]) && ti >= t_snap && (snap[] = Array(s.Uy))
+            isnothing(snap[]) && ti >= t_snap && (snap[] = Array(s.U[2]))
             if it % nvis == 0 || it == p.nt
                 push!(tf, ti)
-                push!(frames, Array{Float32}(Array(s.Uy)))
+                push!(frames, Array{Float32}(Array(s.U[2])))
             end
         end)
     @printf("%-26s E/E₀ at t = %4.1f: %.2e\n", name, ttot, last(E))

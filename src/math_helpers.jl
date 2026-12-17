@@ -1,3 +1,7 @@
+# `A` without its last (lo) or first (hi) entry along axis `k`.
+lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
+hi(A, k) = selectdim(A, k, 2:size(A, k))
+
 """
     divergence(Ux, Uy, dx, dy) -> θ
 
@@ -29,7 +33,7 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
 
 """
-    energy(s::State, m::Material, _dx, _dy) -> (; E, Ek, Ep)
+    energy(s::State{2}, m::Material{2}, _dx, _dy) -> (; E, Ek, Ep)
 
 Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
 
@@ -40,9 +44,10 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(s::State, m::Material, _dx, _dy)
-    (; Ux, Uy, Vx, Vy) = s
-    (; K, G, Gv, _ρx, _ρy) = m
+@views function energy(s::State{2}, m::Material{2}, _dx, _dy)
+    (Ux, Uy), (Vx, Vy) = s.U, s.V
+    (; K, G) = m
+    (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
     # kinetic energy
     Ek = 0.5 * (sum(Vx[2:(end - 1), :] .^ 2 ./ _ρx) + sum(Vy[:, 2:(end - 1)] .^ 2 ./ _ρy))
     # free surface: faces hold half a cell (zero for a free-slip wall)

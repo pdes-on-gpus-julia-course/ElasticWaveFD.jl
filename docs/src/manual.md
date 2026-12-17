@@ -118,7 +118,7 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 
 Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
 device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
-with `Array(s.Ux)`.
+with `Array(s.U[1])`.
 
 ## Verification
 
