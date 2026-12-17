@@ -29,14 +29,14 @@ end
 
 What the time step needs to know about the [`Boundaries`](@ref) on this process, built by
 [`boundary_parameters`](@ref): whether the top wall is a free surface, and the width `nb` (cells)
-and the maximum damping rates `η0 = (η0x, η0y)` of the absorbing layers along the walls normal to
-x and to y. Where a face lies in the global domain, which the layers and the free surface depend
-on, the time step takes from the [`Grid`](@ref). [`FREE_SLIP`](@ref) has neither.
+and the maximum damping rate `η0[k]` of the absorbing layers along the walls normal to axis `k`.
+Where a face lies in the global domain, which the layers and the free surface depend on, the time
+step takes from the [`Grid`](@ref). [`FREE_SLIP`](@ref) has neither.
 """
-struct BoundaryParameters
+struct BoundaryParameters{N}
     free_surface::Bool
     nb::Int
-    η0::NTuple{2, Float64}
+    η0::NTuple{N, Float64}
 end
 
 """
