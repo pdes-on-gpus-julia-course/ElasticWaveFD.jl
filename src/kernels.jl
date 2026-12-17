@@ -100,6 +100,12 @@ end
     return
 end
 
+@parallel_indices (ix, iy, iz) function displacement!(
+        U::Data.Array{3}, V::Data.Array{3}, Δt)
+    U[ix, iy, iz] += Δt * V[ix, iy, iz]
+    return
+end
+
 function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
         m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP) where {N}
