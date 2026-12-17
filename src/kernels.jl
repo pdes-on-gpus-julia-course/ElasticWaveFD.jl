@@ -26,12 +26,12 @@ end
 # global one of `nxg × nyg` cells.
 @parallel_indices (ix, iy) function velocity!(
         Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-        free_surface, nb, η0, ox, oy, nxg, nyg)
+        free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
     nx, ny = size(σxx)
     if ix < nx
         gx, gy = ox + ix + 1, oy + iy
         η = ElasticWaveFD.damping_rate(
-            η0, nb, free_surface, gx - 1, nxg + 1 - gx, gy - 0.5, nyg - gy + 0.5)
+            η0x, η0y, nb, free_surface, gx - 1, nxg + 1 - gx, gy - 0.5, nyg - gy + 0.5)
         Vx[ix + 1, iy] = (Vx[ix + 1, iy] +
                           ΔtV *
                           (
@@ -42,7 +42,7 @@ end
     if iy < ny
         gx, gy = ox + ix, oy + iy + 1
         η = ElasticWaveFD.damping_rate(
-            η0, nb, free_surface, gx - 0.5, nxg - gx + 0.5, gy - 1, nyg + 1 - gy)
+            η0x, η0y, nb, free_surface, gx - 0.5, nxg - gx + 0.5, gy - 1, nyg + 1 - gy)
         Vy[ix, iy + 1] = (Vy[ix, iy + 1] +
                           ΔtV *
                           (
@@ -57,7 +57,7 @@ end
     if free_surface && iy == ny && oy + ny == nyg
         gx = ox + ix
         η = ElasticWaveFD.damping_rate(
-            η0, nb, free_surface, gx - 0.5, nxg - gx + 0.5, nyg, 0)
+            η0x, η0y, nb, free_surface, gx - 0.5, nxg - gx + 0.5, nyg, 0)
         Vy[ix, ny + 1] = (Vy[ix, ny + 1] -
                           ΔtV * 2 * σyy[ix, ny] * _dy * _ρy[ix, ny - 1]) / (1 + η * ΔtV)
     end
@@ -67,10 +67,10 @@ end
 function velocities!(
         ::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
     nx, ny = size(σxx)
-    (; free_surface, nb, η0) = b
-    (ox, oy), (nxg, nyg) = b.offset, b.nglobal
+    (; free_surface, nb) = b
+    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, b.offset, b.nglobal
     @parallel (1:nx, 1:ny) velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-        free_surface, nb, η0, ox, oy, nxg, nyg)
+        free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
     return
 end
 
@@ -86,12 +86,12 @@ function velocities!(
     end
     # Overlap the interior update with the halo exchange, i.e., communication hiding
     nx, ny = size(σxx)
-    (; free_surface, nb, η0) = b
-    (ox, oy), (nxg, nyg) = b.offset, b.nglobal
+    (; free_surface, nb) = b
+    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, b.offset, b.nglobal
     @hide_communication boundary_width begin
         @parallel (1:nx, 1:ny, 1:1) velocity!(
             Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-            free_surface, nb, η0, ox, oy, nxg, nyg)
+            free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
         ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
     end
     return

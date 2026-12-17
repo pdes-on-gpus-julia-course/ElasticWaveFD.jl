@@ -19,6 +19,12 @@ const nx, ny = (nxg - 2) ÷ dimx + 2, (nxg - 2) ÷ dimy + 2
 const ref = let (s, m, p) = setup_point_pulse(backend, nxg)
     (; err = run_point_pulse(s, m, p), p.receiver)
 end
+# the same with a free surface and absorbing layers, which depend on the global position
+const boundaries = Boundaries(; free_surface = true, absorbing = 8)
+const ref_bc = let (s, m, p) = setup_point_pulse(backend, nxg; boundaries)
+    run_point_pulse(s, m, p)
+    p.receiver
+end
 
 me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = true)
 
@@ -35,6 +41,16 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
         @test maximum(abs, r.U[2] - r_ref.U[2]) < 1e-12 * maximum(abs, r_ref.U[2])
         @test err.L2_err[1] ≈ ref.err.L2_err[1] rtol = 1e-10
         @test err.L2_err[2] ≈ ref.err.L2_err[2] rtol = 1e-10
+    end
+    @testset "free surface and absorbing layers, hide_communication = $widths" for widths in ((
+        16, 3), nothing)
+        s, m, p = setup_point_pulse(
+            Distributed(backend; hide_communication = widths), (nx, ny); boundaries)
+        run_point_pulse(s, m, p)
+        @test maximum(abs, p.receiver.U[1] - ref_bc.U[1]) <
+              1e-12 * maximum(abs, ref_bc.U[1])
+        @test maximum(abs, p.receiver.U[2] - ref_bc.U[2]) <
+              1e-12 * maximum(abs, ref_bc.U[2])
     end
     @test_throws ArgumentError Distributed(backend; hide_communication = (16, 2))
     # while a global grid is active, the plain backend instead of `Distributed(backend)` is

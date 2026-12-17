@@ -79,10 +79,14 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
 - **Absorbing layers** (`absorbing = n`): in ``n`` cells along the walls (except a free surface),
   the velocity equation gets a damping term,
   ``\rho\, \partial_t \boldsymbol V = \nabla\cdot\boldsymbol\sigma - \rho\,\eta\,\boldsymbol V``,
-  with ``\eta = \eta_0 (d/n)^2`` growing with the depth ``d`` into the layer, so that the waves
-  enter with little reflection and are damped out inside. ``\eta_0`` is chosen such that a
-  wave has the amplitude `R` (default 3 %) left after crossing the layer to the wall and back
-  ([`boundary_parameters`](@ref)). The damping is
+  with ``\eta = \eta_{0x}\, p_x^2 + \eta_{0y}\, p_y^2``, where ``p_x = d_x/n`` and
+  ``p_y = d_y/n`` are the depths into the layers along the left/right and bottom/top walls
+  (0 at their inner edge, 1 at the wall). The damping grows gently, so that the waves enter with
+  little reflection and are damped out inside. A layer of ``n`` cells is ``n\Delta x`` thick along
+  x and ``n\Delta y`` along y, so each direction gets its own
+  ``\eta_{0x} = 3 v_p \ln(1/R) / (n\Delta x)`` and ``\eta_{0y} = 3 v_p \ln(1/R) / (n\Delta y)``,
+  such that a wave has the amplitude `R` (default 3 %) left after crossing any layer to the wall
+  and back, also for ``\Delta x \neq \Delta y`` ([`boundary_parameters`](@ref)). The damping is
   implicit, ``\boldsymbol V^{n+1/2} = (\boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma/\rho)/(1 + \eta\Delta t)``,
   so it is stable for any ``\eta``.
 
