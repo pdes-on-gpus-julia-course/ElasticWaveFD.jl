@@ -30,8 +30,12 @@ For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
   the model, the numerics, the backends and the verification.
 - [Running on Daint (CSCS)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/daint/)
   shows how to run on the GH200 nodes of Daint.
-- The [reference](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/reference/)
+- [Performance and scaling](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/performance/)
+  shows the memory throughput on one GPU and the weak scaling on up to 16 GPUs.
+- The [API reference](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/reference/)
   lists all functions and types.
+- [References](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/references/)
+  lists the literature and the course the package is based on.
 - The verification and performance scripts are in [`scripts/`](scripts).
 
 ## Quick Start
@@ -55,6 +59,13 @@ using CUDA, ElasticWaveFD
 s, m, p = setup_point_pulse(CUDAGPU(), 1024)
 err = run_point_pulse(s, m, p)
 ```
+
+## Citing
+
+If you use ElasticWaveFD.jl in your work, please cite it. GitHub generates APA and BibTeX entries
+from [`CITATION.cff`](CITATION.cff) ("Cite this repository"); the
+[documentation](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/references/) also
+has a BibTeX entry.
 
 # Declaration of LLM use
 

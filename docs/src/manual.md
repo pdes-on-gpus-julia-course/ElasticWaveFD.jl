@@ -35,9 +35,14 @@ with Hooke's law
 ```
 
 The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
-All boundaries are free slip: zero normal displacement and zero shear stress.
+By default, all boundaries are free slip: zero normal displacement and zero shear stress; a free
+surface and absorbing layers are optional (see [Boundary conditions](@ref)).
 
 ## Numerics
+
+The equations are discretised with finite differences on a staggered grid, the scheme that
+Virieux (1986) introduced for P-SV waves; Moczo et al. (2014) give a comprehensive introduction to
+finite differences in seismology (see [References](@ref)).
 
 ### Staggered grid
 
@@ -163,8 +168,9 @@ T_\text{eff} = \frac{A_\text{eff}}{t_\text{it}}, \qquad
 A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes},
 ```
 
-where ``U_x``, ``U_y``, ``V_x``, ``V_y`` are read and written and the five material arrays only
-read, and compares it with the throughput of a plain memory copy on the same backend.
+and compares it with the throughput of a plain memory copy on the same backend;
+`scripts/weak_scaling.jl` measures the weak scaling on several GPUs. The results on Daint are on
+the page [Performance and scaling](@ref).
 
 ## Scripts
 

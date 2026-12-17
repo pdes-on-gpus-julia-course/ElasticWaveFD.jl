@@ -19,8 +19,11 @@ For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
 ## Documentation
 
 - The [Manual](@ref) explains the model, the numerics, the backends and the verification.
+- [Performance and scaling](@ref) shows the memory throughput on one GPU and the weak scaling on
+  up to 16 GPUs of Daint.
 - [Running on Daint (CSCS)](@ref) shows how to run on the GH200 nodes of Daint.
-- The [Reference](@ref) lists all functions and types.
+- [References](@ref) lists the literature and the course, and how to cite this package.
+- The [API reference](@ref) lists all functions and types.
 
 ## Quick Start
 
@@ -50,3 +53,7 @@ every `nout` steps:
 ```julia
 run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> println("step $it, t = $t"))
 ```
+
+## Citing
+
+If you use ElasticWaveFD.jl in your work, please cite it; see [How to cite ElasticWaveFD.jl](@ref).
