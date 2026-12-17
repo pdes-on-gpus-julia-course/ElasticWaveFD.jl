@@ -67,7 +67,7 @@ function run_point_pulse(backend::Backend, n; kwargs...)
 end
 
 """
-    first_reflection_time(xs::NTuple{N}, xr::NTuple{N}; l = (8.0, …), vp = 1.0)
+    first_reflection_time(xs::NTuple{N, Real}, xr::NTuple{N, Real}; l = (8.0, …), vp = 1.0)
 
 Time at which the first wave reflected from one of the free-slip boundaries of the domain
 `[-l[1]/2, l[1]/2] × … × [-l[N]/2, l[N]/2]` reaches the receiver at `xr`, for a point pulse at
@@ -75,8 +75,8 @@ Time at which the first wave reflected from one of the free-slip boundaries of t
 P-wave velocity `vp`. The exact solution [`U_exact`](@ref) of the unbounded medium is only valid
 at the receiver before this time.
 """
-function first_reflection_time(xs::NTuple{N}, xr::NTuple{N}; l = ntuple(_ -> 8.0, N),
-        vp = 1.0) where {N}
+function first_reflection_time(xs::NTuple{N, Real}, xr::NTuple{N, Real};
+        l = ntuple(_ -> 8.0, N), vp = 1.0) where {N}
     # the source mirrored at the wall `side * l[k] / 2` of axis `k`
     mirror(k, side) = ntuple(j -> j == k ? side * l[j] - xs[j] : xs[j], N)
     images = (mirror(k, side) for k in 1:N for side in (-1, 1))

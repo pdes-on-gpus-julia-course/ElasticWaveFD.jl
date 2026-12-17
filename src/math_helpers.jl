@@ -3,22 +3,22 @@ lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
 hi(A, k) = selectdim(A, k, 2:size(A, k))
 
 """
-    divergence(U::NTuple{N}, d::NTuple{N}) -> θ
+    divergence(U::NTuple{N}, d::NTuple{N, Real}) -> θ
 
 Discrete divergence `∇⋅U = Σₖ ∂U[k]/∂xₖ` of the staggered displacement field, located in the
 cell centres. This is the volumetric strain, the P-wave part of the motion.
 """
-function divergence(U::NTuple{N}, d::NTuple{N}) where {N}
+function divergence(U::NTuple{N}, d::NTuple{N, Real}) where {N}
     return sum(ntuple(k -> (hi(U[k], k) .- lo(U[k], k)) ./ d[k], N))
 end
 
 """
-    curl(U::NTuple{2}, d::NTuple{2}) -> ω
+    curl(U::NTuple{2}, d::NTuple{2, Real}) -> ω
 
 Discrete curl `(∇×U) = ∂Uy/∂x - ∂Ux/∂y` of the staggered displacement field, located in the
 interior vertices (`(nx-1) × (ny-1)`). This is the rotation, the S-wave part of the motion.
 """
-@views function curl((Ux, Uy)::NTuple{2}, (dx, dy)::NTuple{2})
+@views function curl((Ux, Uy)::NTuple{2}, (dx, dy)::NTuple{2, Real})
     return @. (Uy[2:end, 2:(end - 1)] - Uy[1:(end - 1), 2:(end - 1)]) / dx -
               (Ux[2:(end - 1), 2:end] - Ux[2:(end - 1), 1:(end - 1)]) / dy
 end
