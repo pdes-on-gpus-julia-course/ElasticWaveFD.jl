@@ -29,14 +29,15 @@ end
 
 What the time step needs to know about the [`Boundaries`](@ref) on this process, built by
 [`boundary_parameters`](@ref): whether the top wall is a free surface, the width `nb` (cells) and
-the maximum damping rate `η0` of the absorbing layers, and the position of the local grid in the
+the maximum damping rates `η0 = (η0x, η0y)` of the absorbing layers along the walls normal to x
+and to y, and the position of the local grid in the
 global one (`offset`, `nglobal`), as the layers and the free surface are along the walls of the
 global domain. [`FREE_SLIP`](@ref) has neither.
 """
 struct BoundaryParameters
     free_surface::Bool
     nb::Int
-    η0::Float64
+    η0::NTuple{2, Float64}
     offset::NTuple{2, Int}
     nglobal::NTuple{2, Int}
 end
@@ -47,7 +48,7 @@ end
 [`BoundaryParameters`](@ref) of four free-slip walls: no free surface, no absorbing layers. The
 default of [`step!`](@ref) and [`simulate`](@ref).
 """
-const FREE_SLIP = BoundaryParameters(false, 0, 0.0, (0, 0), (0, 0))
+const FREE_SLIP = BoundaryParameters(false, 0, (0.0, 0.0), (0, 0), (0, 0))
 
 """
     boundary_parameters(b::Boundaries, g::Grid, vpmax) -> BoundaryParameters
@@ -60,14 +61,18 @@ where two layers overlap, in the corners). The quadratic profile starts gently, 
 enter the layer with little reflection. A wave of speed `c` decays in space at the rate `η/2c`, so
 after crossing a layer of thickness `L = nb Δx` to the wall and back it has the amplitude
 `exp(-∫ η dx / c) = exp(-η0 L / 3c)` left. This is `R` for `η0 = 3 vpmax ln(1/R) / L`; slower
-waves (S) are damped more.
+waves (S) are damped more. With `Δx ≠ Δy`, the layers of `nb` cells are `L = nb Δx` thick along
+the left and right walls and `nb Δy` along the bottom and top, so each direction gets its own
+`η0`, and all layers reach the same `R`.
 """
 function boundary_parameters(b::Boundaries, g::Grid, vpmax)
     nb = b.absorbing
     2nb < minimum(g.nglobal) ||
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
-    η0 = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / (nb * min(g.dx, g.dy))
-    return BoundaryParameters(b.free_surface, nb, η0, g.offset, g.nglobal)
+    # rate for a layer of thickness L, which leaves the amplitude R after the way there and back
+    η0(L) = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / L
+    return BoundaryParameters(
+        b.free_surface, nb, (η0(nb * g.dx), η0(nb * g.dy)), g.offset, g.nglobal)
 end
 
 # depth of a point at the distance `d` (cells) from a wall into its absorbing layer of `nb`
@@ -75,15 +80,15 @@ end
 @inline layer_depth(d, nb) = max(nb - d, zero(d)) / nb
 
 """
-    damping_rate(η0, nb, free_surface, dl, dr, db, dt)
+    damping_rate(η0x, η0y, nb, free_surface, dl, dr, db, dt)
 
 Damping rate `η` of the absorbing layers at a point with the distances `dl`, `dr`, `db`, `dt`
-(cells) from the left, right, bottom and top wall: `η0 (px² + py²)` with the depths `px`, `py`
+(cells) from the left, right, bottom and top wall: `η0x px² + η0y py²` with the depths `px`, `py`
 into the layers along x and y. A free surface on top has no layer.
 """
-@inline function damping_rate(η0, nb, free_surface, dl, dr, db, dt)
+@inline function damping_rate(η0x, η0y, nb, free_surface, dl, dr, db, dt)
     nb == 0 && return 0.0
     px = max(layer_depth(dl, nb), layer_depth(dr, nb))
     py = free_surface ? layer_depth(db, nb) : max(layer_depth(db, nb), layer_depth(dt, nb))
-    return η0 * (px^2 + py^2)
+    return η0x * px^2 + η0y * py^2
 end

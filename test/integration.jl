@@ -192,6 +192,16 @@ end
             # Poisson solid: cR = vs √(2 - 2/√3) ≈ 0.9194 vs
             @test 1 / slope ≈ vs * sqrt(2 - 2 / sqrt(3)) rtol = 0.02
         end
+        @testset "same absorption along x and y for Δx ≠ Δy" begin
+            # 64 × 32 cells of the 8 × 8 domain: Δy = 2Δx, so the layers of 8 cells are twice
+            # as thick along the bottom and top, and need half the damping rate for the same R
+            g = Grid(backend, 64, 32)
+            b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 8), g, 1.0)
+            # amplitude left after the way through the layer and back: exp(-η0 L / 3vp)
+            @test exp(-b.η0[1] * b.nb * g.dx / 3) ≈ 0.03
+            @test exp(-b.η0[2] * b.nb * g.dy / 3) ≈ 0.03
+            @test b.η0[1] ≈ 2 * b.η0[2]
+        end
         @test_throws ArgumentError Boundaries(; absorbing = -1)
         @test_throws ArgumentError Boundaries(; R = 0.0)
         @test_throws ArgumentError setup_point_pulse(
