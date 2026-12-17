@@ -29,9 +29,9 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
 
 """
-    energy(s::State, m::Material, _dx, _dy) -> (; E, Ek, Ep)
+    energy(s::State, m::Material, g::Grid) -> (; E, Ek, Ep)
 
-Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
+Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m` on the grid `g`.
 
 - `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces and the faces
   of a free surface (half a cell).
@@ -40,9 +40,10 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(s::State, m::Material, _dx, _dy)
+@views function energy(s::State, m::Material, g::Grid)
     (; Ux, Uy, Vx, Vy) = s
     (; K, G, Gv, _ρx, _ρy) = m
+    _dx, _dy = 1 / g.dx, 1 / g.dy
     # kinetic energy
     Ek = 0.5 * (sum(Vx[2:(end - 1), :] .^ 2 ./ _ρx) + sum(Vy[:, 2:(end - 1)] .^ 2 ./ _ρy))
     # free surface: faces hold half a cell (zero for a free-slip wall)
@@ -55,7 +56,7 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
         (Uy[2:end, 2:(end - 1)] .- Uy[1:(end - 1), 2:(end - 1)]) .* _dx
     # elastic energy
     Ep = 0.5 * (sum(@. K * θ^2 + 2G * (εxx^2 + εyy^2 - θ^2 / 3)) + sum(@. Gv * γ^2))
-    dA = 1.0 / (_dx * _dy)
+    dA = g.dx * g.dy
     return (; E = (Ek + Ep) * dA, Ek = Ek * dA, Ep = Ep * dA)
 end
 

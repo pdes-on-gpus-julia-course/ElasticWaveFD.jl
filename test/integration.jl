@@ -124,11 +124,10 @@ end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
         s, m, p = setup_point_pulse(backend, 128; ttot = 50.0)
-        _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
-        E0 = energy(s, m, _dx, _dy).E
+        E0 = energy(s, m, p.grid).E
         E = Float64[]
         run_point_pulse(s, m, p; nout = 1,
-            callback = (it, t) -> push!(E, energy(s, m, _dx, _dy).E))
+            callback = (it, t) -> push!(E, energy(s, m, p.grid).E))
         # test for oscillations (<= 15% of the initial energy)
         @test maximum(abs, E .- E0) < 0.15 * E0
         n = length(E) ÷ 10
@@ -138,11 +137,10 @@ end
     @testset "Boundaries" begin
         # initial energy and the energy after every step
         function energies(s, m, p)
-            _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
-            E0 = energy(s, m, _dx, _dy).E
+            E0 = energy(s, m, p.grid).E
             E = Float64[]
             run_point_pulse(s, m, p; nout = 1,
-                callback = (it, t) -> push!(E, energy(s, m, _dx, _dy).E))
+                callback = (it, t) -> push!(E, energy(s, m, p.grid).E))
             return E0, E
         end
         @testset "free surface conserves the energy" begin
