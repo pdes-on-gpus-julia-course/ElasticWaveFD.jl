@@ -1,7 +1,7 @@
 """
-    State(backend::Backend, nx, ny)
+    State(g::Grid)
 
-Fields of an `nx × ny` grid, zero, allocated on `backend`: displacements `Ux`, `Uy` and
+Fields of the local grid of `g`, zero, allocated on its backend: displacements `Ux`, `Uy` and
 velocities `Vx`, `Vy` on the domain faces, normal stresses `σxx`, `σyy` in the cell centres,
 shear stress `τxy` on the vertices, where it stays zero on the boundary (free slip). The
 volumetric strain `θ` is not stored, but computed on the fly from the displacements.
@@ -16,6 +16,7 @@ struct State{A <: AbstractMatrix}
     τxy::A
 end
 
+State(g::Grid) = State(g.backend, g.n...)
 State(d::Distributed, nx::Integer, ny::Integer) = State(d.backend, nx, ny)
 
 """
@@ -32,13 +33,13 @@ end
 
 """
     Material(ρ, K, G)
-    Material(backend::Backend, nx, ny, medium::Homogeneous)
+    Material(g::Grid, medium::Homogeneous)
 
 Elastic properties on the staggered grid from the cell-centre arrays of density `ρ`, bulk
 modulus `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
 arithmetically onto the interior faces and stored inverted (`_ρx`, `_ρy` = 1/ρ) and `G`
 harmonically onto the interior vertices (`Gv`). The second constructor builds them for
-`medium` on an `nx × ny` grid on `backend`.
+`medium` on the local grid of `g`, on its backend.
 """
 struct Material{A <: AbstractMatrix}
     K::A
@@ -59,6 +60,8 @@ end
     )
     return Material(K, G, _ρx, _ρy, Gv)
 end
+
+Material(g::Grid, medium::Homogeneous) = Material(g.backend, g.n..., medium)
 
 function Material(d::Distributed, nx::Integer, ny::Integer, medium::Homogeneous)
     return Material(d.backend, nx, ny, medium)

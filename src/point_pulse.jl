@@ -26,8 +26,8 @@ function setup_point_pulse(backend::Backend, nx, ny = nx; lx = 8.0, ly = lx,
     receiver = Receiver(g, xr, yr, nt)
     boundary = boundary_parameters(boundaries, g, vp)
     # fields and homogeneous medium, on `backend`
-    s = State(backend, nx, ny)
-    m = Material(backend, nx, ny, medium)
+    s = State(g)
+    m = Material(g, medium)
     set_initial!(s, g, initial_displacement(pulse))
     # seismograms
     tr = LinRange(0, ttot, nt + 1)

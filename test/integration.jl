@@ -169,9 +169,9 @@ end
             g = Grid(backend, nx, ny; lx, ly)
             Δt, nt = ElasticWaveFD.stable_time_step_size(g, vp, ttot)
             pulse = PointPulse(; xs = -5.0, ys = ly / 2 - 0.4)
-            s = State(backend, nx, ny)
+            s = State(g)
             ElasticWaveFD.set_initial!(s, g, ElasticWaveFD.initial_displacement(pulse))
-            m = Material(backend, nx, ny, ElasticWaveFD.Homogeneous(; vp, vs))
+            m = Material(g, ElasticWaveFD.Homogeneous(; vp, vs))
             b = ElasticWaveFD.boundary_parameters(
                 Boundaries(; free_surface = true, absorbing = 40), g, vp)
             xr = [-3.0, -2.0, -1.0, 0.0, 1.0]
