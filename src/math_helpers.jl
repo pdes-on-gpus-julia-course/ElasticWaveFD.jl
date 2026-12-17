@@ -33,7 +33,8 @@ norm_L2(A, dx, dy) = sqrt(dx * dy) * norm(A)
 
 Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
 
-- `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces.
+- `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces and the faces
+  of a free surface (half a cell).
 - `Ep`: elastic energy `½ σ:ε` of the current displacement `U`. With Hooke's law this is
   `½[Kθ² + 2G(εxx² + εyy² - θ²/3)]` in the cell centres plus `½ G γ²` in the interior vertices,
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
@@ -44,6 +45,8 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
     (; K, G, Gv, _ρx, _ρy) = m
     # kinetic energy
     Ek = 0.5 * (sum(Vx[2:(end - 1), :] .^ 2 ./ _ρx) + sum(Vy[:, 2:(end - 1)] .^ 2 ./ _ρy))
+    # free surface: faces hold half a cell (zero for a free-slip wall)
+    Ek += 0.25 * sum(Vy[:, end] .^ 2 ./ _ρy[:, end])
     # strains of the current displacement
     εxx = (Ux[2:end, :] .- Ux[1:(end - 1), :]) .* _dx
     εyy = (Uy[:, 2:end] .- Uy[:, 1:(end - 1)]) .* _dy

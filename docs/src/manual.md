@@ -62,6 +62,37 @@ Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
 The medium starts at rest, so the first velocity update is a half step. The time step is the CFL
 limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
 
+### Boundary conditions
+
+[`Boundaries`](@ref) chooses what happens at the walls of the domain; pass it to
+[`setup_point_pulse`](@ref) as `boundaries`.
+
+- **Free slip** (default): nothing moves through a wall (``V_n = 0`` on the boundary faces) and
+  there is no shear stress along it (``\tau_{xy} = 0`` on the boundary vertices). Waves are
+  reflected completely and the energy stays in the domain.
+- **Free surface** (`free_surface = true`): the top wall is traction free,
+  ``\sigma_{yy} = \tau_{xy} = 0``, like the surface of the Earth. ``\tau_{xy}`` already vanishes
+  on the top vertices. ``\sigma_{yy}`` lives half a cell below the wall, so it is mirrored with the
+  opposite sign above the wall, which makes it zero on the wall, and the top faces move with
+  ``\partial_t V_y = (-2\sigma_{yy}/\Delta y + \partial_x \tau_{xy})/\rho``. Rayleigh waves travel
+  along the surface, at ``c_R \approx 0.9194\, v_s`` in a Poisson solid.
+- **Absorbing layers** (`absorbing = n`): in ``n`` cells along the walls (except a free surface),
+  the velocity equation gets a damping term,
+  ``\rho\, \partial_t \boldsymbol V = \nabla\cdot\boldsymbol\sigma - \rho\,\eta\,\boldsymbol V``,
+  with ``\eta = \eta_{0x}\, p_x^2 + \eta_{0y}\, p_y^2``, where ``p_x = d_x/n`` and
+  ``p_y = d_y/n`` are the depths into the layers along the left/right and bottom/top walls
+  (0 at their inner edge, 1 at the wall). The damping grows gently, so that the waves enter with
+  little reflection and are damped out inside. A layer of ``n`` cells is ``n\Delta x`` thick along
+  x and ``n\Delta y`` along y, so each direction gets its own
+  ``\eta_{0x} = 3 v_p \ln(1/R) / (n\Delta x)`` and ``\eta_{0y} = 3 v_p \ln(1/R) / (n\Delta y)``,
+  such that a wave has the amplitude `R` (default 3 %) left after crossing any layer to the wall
+  and back, also for ``\Delta x \neq \Delta y`` ([`boundary_parameters`](@ref)). The damping is
+  implicit, ``\boldsymbol V^{n+1/2} = (\boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma/\rho)/(1 + \eta\Delta t)``,
+  so it is stable for any ``\eta``.
+
+The layers and the free surface are computed in the velocity kernel from the global position of
+each face, so they cost no memory traffic and work on several processes too.
+
 ## Running a simulation
 
 [`setup_point_pulse`](@ref) returns three things:
@@ -119,6 +150,13 @@ The total energy ``E = \int \tfrac12 \rho |\boldsymbol V|^2 + \tfrac12 \boldsymb
 \boldsymbol\varepsilon \, dA`` ([`energy`](@ref)) oscillates slightly, because the velocities live
 half a step apart from the displacements, but does not drift, also after many reflections from the
 boundaries (`scripts/energy.jl`).
+
+### Boundaries
+
+With a free surface the energy is conserved as with free-slip walls. Absorbing layers of 16 cells
+take more than 99 % of it out of the domain within ``t = 30``, and a free surface carries a
+Rayleigh wave whose speed agrees with ``c_R = v_s\sqrt{2 - 2/\sqrt3}`` within 2 %
+(`test/integration.jl`, `scripts/boundaries.jl`).
 
 ## Performance
 
