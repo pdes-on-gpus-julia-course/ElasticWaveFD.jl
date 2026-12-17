@@ -42,7 +42,7 @@ end
 @testset "receiver on the backend in $(N)D" for N in (2, 3)
     # multilinear in each component, so the receiver interpolates exactly what set_initial!
     # wrote; sizes and extents differ, so that swapped axes or coordinates change the values
-    U0 = (x...) -> ntuple(k -> k + sum(j * x[j] for j in 1:N) + k * prod(x), N)
+    U0 = (x...) -> ntuple(k -> k + sum(ntuple(j -> j * x[j], length(x))) + k * prod(x), length(x))
     n = (5, 3, 4)[1:N]
     g = Grid(backend, n; l = (8.0, 6.0, 7.0)[1:N])
     s = ElasticWaveFD.set_initial!(State(g), g, U0)
