@@ -1,6 +1,6 @@
 module ElasticWaveFD
 
-using LinearAlgebra
+using LinearAlgebra: norm
 
 export State, Material, PointPulse, Receiver, Boundaries, simulate, step!, U_exact,
        setup_point_pulse, run_point_pulse, divergence, curl, norm_L2, energy, ThreadsCPU,
