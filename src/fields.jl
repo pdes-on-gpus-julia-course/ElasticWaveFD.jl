@@ -23,7 +23,7 @@ State(d::Distributed, nx::Integer, ny::Integer) = State(d.backend, nx, ny)
     Material(backend::Backend, nx, ny, medium::Homogeneous)
 
 Elastic properties on the staggered grid from the cell-centre arrays of density `ρ`, bulk
-modulos `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
+modulus `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
 arithmetically onto the interior faces and stored inverted (`_ρx`, `_ρy` = 1/ρ) and `G`
 harmonically onto the interior vertices (`Gv`). The second constructor builds them for
 `medium` on an `nx × ny` grid on `backend`.
