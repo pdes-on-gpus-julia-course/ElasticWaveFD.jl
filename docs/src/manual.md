@@ -100,12 +100,11 @@ each face, so they cost no memory traffic and work on several processes too.
 - `s`, a [`State`](@ref): the fields that change in time (displacements, velocities, stresses),
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
 - `p`, a named tuple of everything that stays on the CPU: the [`Receiver`](@ref) `p.receiver`
-  with the seismograms `p.receiver.Ux`, `p.receiver.Uy`, the exact ones `p.Uxe`, `p.Uye` at the
-  times `p.tr`, the [`Grid`](@ref) `p.grid` and the scalars.
+  with the seismograms `p.receiver.U[k]`, the exact ones `p.Ue[k]` at the times `p.tr`, the
+  [`Grid`](@ref) `p.grid` and the scalars.
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
-time and returns the relative L2 errors of the seismograms; a single time step is
-[`step!`](@ref).
+time and returns their relative L2 errors `L2_err[k]`; a single time step is [`step!`](@ref).
 
 ```julia
 s, m, p = setup_point_pulse(ThreadsCPU(), 256; ttot = 7.0)
@@ -122,7 +121,7 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 
 Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
 device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
-with `Array(s.Ux)`.
+with `Array(s.U[1])`.
 
 ## Verification
 

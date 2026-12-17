@@ -14,14 +14,14 @@ dxs = zeros(length(nxs))
 for (i, nx) in enumerate(nxs)
     s, m, p = setup_point_pulse(backend, nx)
     r = run_point_pulse(s, m, p)
-    L2_errx[i], L2_erry[i], dxs[i] = r.L2_errx, r.L2_erry, p.grid.dx
+    L2_errx[i], L2_erry[i], dxs[i] = r.L2_err[1], r.L2_err[2], p.grid.d[1]
     if i == 1
         @printf("%6d %8.4f %12.3e %8s %8s %12.3e %8s %8s\n",
-            nx, p.grid.dx, r.L2_errx, "-", "-", r.L2_erry, "-", "-")
+            nx, p.grid.d[1], r.L2_err[1], "-", "-", r.L2_err[2], "-", "-")
     else
         qx, qy = L2_errx[i - 1] / L2_errx[i], L2_erry[i - 1] / L2_erry[i]
         @printf("%6d %8.4f %12.3e %8.2f %8.2f %12.3e %8.2f %8.2f\n",
-            nx, p.grid.dx, r.L2_errx, qx, log2(qx), r.L2_erry, qy, log2(qy))
+            nx, p.grid.d[1], r.L2_err[1], qx, log2(qx), r.L2_err[2], qy, log2(qy))
     end
 end
 

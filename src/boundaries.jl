@@ -68,7 +68,7 @@ function boundary_parameters(b::Boundaries, g::Grid, vpmax)
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
     # rate for a layer of thickness L, which leaves the amplitude R after the way there and back
     η0(L) = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / L
-    return BoundaryParameters(b.free_surface, nb, (η0(nb * g.dx), η0(nb * g.dy)))
+    return BoundaryParameters(b.free_surface, nb, map(d -> η0(nb * d), g.d))
 end
 
 # depth of a point at the distance `d` (cells) from a wall into its absorbing layer of `nb`

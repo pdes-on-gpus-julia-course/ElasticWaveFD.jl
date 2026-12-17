@@ -32,27 +32,30 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
     @test (nx_g(), ny_g()) == (nxg, nxg)
     # with and without the exchange hidden behind the interior update
     @testset "hide_communication = $widths" for widths in ((16, 3), nothing)
-        s, m, p = setup_point_pulse(Distributed(backend; hide_communication = widths), nx, ny)
+        dist = Distributed(backend; hide_communication = widths)
+        s, m, p = setup_point_pulse(dist, (nx, ny))
         err = run_point_pulse(s, m, p)
         # every process gets the full traces, equal to the serial run up to round-off
         r, r_ref = p.receiver, ref.receiver
-        @test maximum(abs, r.Ux - r_ref.Ux) < 1e-12 * maximum(abs, r_ref.Ux)
-        @test maximum(abs, r.Uy - r_ref.Uy) < 1e-12 * maximum(abs, r_ref.Uy)
-        @test err.L2_errx ≈ ref.err.L2_errx rtol = 1e-10
-        @test err.L2_erry ≈ ref.err.L2_erry rtol = 1e-10
+        @test maximum(abs, r.U[1] - r_ref.U[1]) < 1e-12 * maximum(abs, r_ref.U[1])
+        @test maximum(abs, r.U[2] - r_ref.U[2]) < 1e-12 * maximum(abs, r_ref.U[2])
+        @test err.L2_err[1] ≈ ref.err.L2_err[1] rtol = 1e-10
+        @test err.L2_err[2] ≈ ref.err.L2_err[2] rtol = 1e-10
     end
     @testset "free surface and absorbing layers, hide_communication = $widths" for widths in ((
         16, 3), nothing)
         s, m, p = setup_point_pulse(
-            Distributed(backend; hide_communication = widths), nx, ny; boundaries)
+            Distributed(backend; hide_communication = widths), (nx, ny); boundaries)
         run_point_pulse(s, m, p)
-        @test maximum(abs, p.receiver.Ux - ref_bc.Ux) < 1e-12 * maximum(abs, ref_bc.Ux)
-        @test maximum(abs, p.receiver.Uy - ref_bc.Uy) < 1e-12 * maximum(abs, ref_bc.Uy)
+        @test maximum(abs, p.receiver.U[1] - ref_bc.U[1]) <
+              1e-12 * maximum(abs, ref_bc.U[1])
+        @test maximum(abs, p.receiver.U[2] - ref_bc.U[2]) <
+              1e-12 * maximum(abs, ref_bc.U[2])
     end
     @test_throws ArgumentError Distributed(backend; hide_communication = (16, 2))
     # while a global grid is active, the plain backend instead of `Distributed(backend)` is
     # rejected as it would treat local cells as the whole domain
-    @test_throws ArgumentError setup_point_pulse(backend, nx, ny)
+    @test_throws ArgumentError setup_point_pulse(backend, (nx, ny))
 end
 
 finalize_global_grid()

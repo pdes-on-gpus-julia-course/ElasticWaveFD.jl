@@ -69,5 +69,5 @@ Process 0 prints the results; `scripts/weak_scaling.jl` also appends them to
 - **"failed to find source of parent package":** the environment's `Manifest.toml` is
   inconsistent, e.g. after mixing Julia versions. Run `Pkg.resolve()`, or delete
   `scripts/Manifest.toml` and run `Pkg.instantiate()` again.
-- **Checking that it runs on the GPU:** `typeof(s.Ux)` is a `CuArray`, and `nvidia-smi` in a
+- **Checking that it runs on the GPU:** `typeof(s.U[1])` is a `CuArray`, and `nvidia-smi` in a
   second shell on the same node (`srun --jobid=<id> --overlap --pty bash`) shows the Julia process.

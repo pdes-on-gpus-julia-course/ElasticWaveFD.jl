@@ -75,7 +75,7 @@ function velocities!(
 end
 
 function velocities!(
-        g::ElasticWaveFD.Grid{<:ElasticWaveFD.Distributed}, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy,
+        g::ElasticWaveFD.Grid{<:Any, <:ElasticWaveFD.Distributed}, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy,
         ΔtV, _dx, _dy, b)
     boundary_width = g.backend.hide_communication
     # Interior update followed by halo exchange, i.e., no communication hiding
@@ -104,12 +104,13 @@ end
     return
 end
 
-function ElasticWaveFD.step!(s::State{<:Data.Array}, m::Material{<:Data.Array},
-        g::ElasticWaveFD.Grid, Δt, ΔtV,
+function ElasticWaveFD.step!(s::State{2, 1, <:Data.Array}, m::Material{2, 1, <:Data.Array},
+        g::ElasticWaveFD.Grid{2}, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP)
-    (; Ux, Uy, Vx, Vy, σxx, σyy, τxy) = s
-    (; K, G, _ρx, _ρy, Gv) = m
-    _dx, _dy = 1 / g.dx, 1 / g.dy
+    (Ux, Uy), (Vx, Vy), (σxx, σyy), (τxy,) = s.U, s.V, s.σ, s.τ
+    (; K, G) = m
+    (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
+    _dx, _dy = 1 ./ g.d
     nx, ny = size(σxx)
     @parallel (1:nx, 1:ny) stresses!(σxx, σyy, τxy, Ux, Uy, K, G, Gv, _dx, _dy)
     velocities!(g, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
