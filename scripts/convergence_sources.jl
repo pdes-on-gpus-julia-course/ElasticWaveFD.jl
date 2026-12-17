@@ -4,7 +4,7 @@
 include("backend.jl")
 using ElasticWaveFD, CairoMakie, Printf
 
-t_end(src, rec) = ElasticWaveFD.first_reflection_time(src..., rec...) - 2.0
+t_end(src, rec) = ElasticWaveFD.first_reflection_time(src, rec) - 2.0
 
 # receiver of the reference case
 rec = (1.5, 0.0)
@@ -38,9 +38,8 @@ function convergence_table(name, src, rec, ttot)
     @printf("%6s %12s %8s %12s %8s\n", "nx", "err Ux", "ratio", "err Uy", "ratio")
     ex, ey = zeros(length(nxs)), zeros(length(nxs))
     for (i, nx) in enumerate(nxs)
-        e = run_point_pulse(backend, nx;
-            pulse = PointPulse(; xs = src[1], ys = src[2]), xr = rec[1], yr = rec[2], ttot)
-        ex[i], ey[i] = e.L2_errx, e.L2_erry
+        e = run_point_pulse(backend, nx; pulse = PointPulse(; xs = src), xr = rec, ttot)
+        ex[i], ey[i] = e.L2_err
         qx = i == 1 ? "-" : @sprintf("%.2f", ex[i - 1] / ex[i])
         qy = i == 1 ? "-" : @sprintf("%.2f", ey[i - 1] / ey[i])
         @printf("%6d %12.3e %8s %12.3e %8s\n", nx, ex[i], qx, ey[i], qy)

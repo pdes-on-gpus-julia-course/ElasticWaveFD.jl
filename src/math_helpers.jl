@@ -65,38 +65,39 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
 end
 
 """
-    receiver_stencil(xg, yg, x, y) -> (i, j, wx, wy)
+    receiver_stencil(xg, x) -> (i, w)
 
-Indices and weights for bilinear interpolation at `(x, y)` of a field whose values live at the
-uniform coordinates `xg`, `yg`. Indices are clamped so that `i+1`, `j+1` stay in range; outside the
-outermost sample points this becomes linear extrapolation.
+Lower-corner indices `i` and weights `w` of the multilinear interpolation at the position `x` of
+a field whose values live at the uniform coordinates `xg`, all tuples over the axes. Indices are
+clamped so that `i .+ 1` stays in range; outside the outermost sample points this becomes linear
+extrapolation.
 """
-function receiver_stencil(xg, yg, x, y)
-    # compute the corresponding grid coordinates
-    sx = (x - first(xg)) / step(xg)
-    sy = (y - first(yg)) / step(yg)
-    # get the lower-left corner of the interpolation stencil
-    i = clamp(floor(Int, sx) + 1, 1, length(xg) - 1)
-    j = clamp(floor(Int, sy) + 1, 1, length(yg) - 1)
-    return (i, j, sx - (i - 1), sy - (j - 1))
+function receiver_stencil(xg, x)
+    # grid coordinates of `x`, and the lower corner of the interpolation stencil
+    s = (x .- first.(xg)) ./ step.(xg)
+    i = clamp.(floor.(Int, s) .+ 1, 1, length.(xg) .- 1)
+    return i, s .- (i .- 1)
 end
 
 """
-    bilinear_interp(A, (i, j, wx, wy))
+    multilinear_interp(A, (i, w))
 
-Bilinear interpolation of `A` with a stencil from [`receiver_stencil`](@ref). A `Matrix` (on the
-CPU) is read in place; any other array, e.g. a `CuArray` on the GPU, first has the 2×2 block of
-the stencil copied to the CPU, where the interpolation is done.
+Multilinear interpolation of `A` over the `2^N` corners of a stencil from
+[`receiver_stencil`](@ref). An `Array` (on the CPU) is read in place; any other array, e.g. a
+`CuArray` on the GPU, first has the `2 × … × 2` block of the stencil copied to the CPU, where
+the interpolation is done.
 In Distributed mode, the receiver may be owned by another process, in which case the stencil is
 `nothing` and the result is zero.
 """
-function bilinear_interp(A::Matrix, (i, j, wx, wy)::Tuple)
-    return (1 - wx) * (1 - wy) * A[i, j] + wx * (1 - wy) * A[i + 1, j] +
-           (1 - wx) * wy * A[i, j + 1] + wx * wy * A[i + 1, j + 1]
+function multilinear_interp(A::Array{<:Any, N}, (i, w)::Tuple) where {N}
+    corners = Iterators.product(ntuple(_ -> (0, 1), Val(N))...)
+    return sum(corners) do δ
+        prod(ntuple(k -> δ[k] == 0 ? 1 - w[k] : w[k], Val(N))) * A[(i .+ δ)...]
+    end
 end
 
-function bilinear_interp(A::AbstractMatrix, (i, j, wx, wy)::Tuple)
-    return bilinear_interp(Array(A[i:(i + 1), j:(j + 1)]), (1, 1, wx, wy))
+function multilinear_interp(A::AbstractArray{<:Any, N}, (i, w)::Tuple) where {N}
+    return multilinear_interp(Array(A[range.(i, i .+ 1)...]), (ntuple(_ -> 1, Val(N)), w))
 end
 
-bilinear_interp(A::AbstractMatrix, ::Nothing) = zero(eltype(A))
+multilinear_interp(A::AbstractArray, ::Nothing) = zero(eltype(A))

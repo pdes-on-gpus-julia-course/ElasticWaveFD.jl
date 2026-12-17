@@ -45,14 +45,19 @@ function global_coordinates(n::NTuple{N, Int}, l::NTuple{N, Float64}) where {N}
 end
 
 """
-    set_initial!(s::State, g::Grid{2}, U0)
+    set_initial!(s::State{N}, g::Grid{N}, U0)
 
-Set the displacements of `s` to `U0(x, y) -> (Ux, Uy)` at their faces of `g`: `U[1]` on
-`v[1] × c[2]`, `U[2]` on `c[1] × v[2]`. Evaluated on the backend of `s`.
+Set the displacements of `s` to `U0(x...) -> U` (an `N`-tuple) at their faces of `g`: `U[k]`
+on the vertices `v[k]` along axis `k` and on the centres `c` along the others. Evaluated on
+the backend of `s`.
 """
-function set_initial!(s::State, g::Grid{2}, U0)
-    s.U[1] .= first.(U0.(g.v[1], g.c[2]'))
-    s.U[2] .= last.(U0.(g.c[1], g.v[2]'))
+function set_initial!(s::State{N}, g::Grid{N}, U0) where {N}
+    # coordinates `x` along axis `k`, as an array that broadcasts along that axis
+    along(x, k) = reshape(x, ntuple(j -> j == k ? length(x) : 1, N))
+    for k in 1:N
+        x = ntuple(j -> along(j == k ? g.v[j] : g.c[j], j), N)
+        s.U[k] .= getindex.(U0.(x...), k)
+    end
     return s
 end
 

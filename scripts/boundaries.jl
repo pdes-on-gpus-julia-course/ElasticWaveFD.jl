@@ -9,7 +9,7 @@ nb = 24           # width of the absorbing layers
 ttot = 20.0
 t_snap = 6.0      # the P wave has reached the walls, the Rayleigh wave travels along the top
 nframes = 200     # about this many frames in the video
-pulse = PointPulse(; xs = 0.0, ys = 2.5)
+pulse = PointPulse(; xs = (0.0, 2.5))
 
 cases = (
     ("free slip", Boundaries()),
@@ -53,7 +53,7 @@ function boundary_axis(pos, r, title)
     (lx, ly) = r.p.grid.l
     dx = r.p.grid.d[1]
     ax = Axis(pos; aspect = DataAspect(), title)
-    scatter!(ax, [pulse.xs], [pulse.ys]; color = :black, marker = :star5)
+    scatter!(ax, [pulse.xs]; color = :black, marker = :star5)
     if r.boundaries.absorbing > 0
         w = r.boundaries.absorbing * dx
         top = r.boundaries.free_surface ? ly / 2 : ly / 2 - w

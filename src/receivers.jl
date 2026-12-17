@@ -1,40 +1,36 @@
 """
-    Receiver(g::Grid, x, y, nt)
+    Receiver(g::Grid{N}, xr::NTuple{N, Real}, nt)
 
-Receiver at `(x, y)` recording the displacements `Ux` and `Uy` at the times `0, Δt, …, nt Δt`
-of a run. The displacements are interpolated bilinearly to `(x, y)` with the stencils `rx`, `ry`
-of [`receiver_stencils`](@ref) (`nothing` where another process owns them). The traces are
-`NaN` until recorded.
+Receiver at the position `xr` recording the displacement `s.U[k]` along each axis `k` at the
+times `0, Δt, …, nt Δt` of a run, into the trace `U[k]`. The displacements are interpolated
+multilinearly to `xr` with the `stencils` of [`receiver_stencils`](@ref) (`nothing` where
+another process owns them). The traces are `NaN` until recorded.
 """
-struct Receiver{SX, SY}
-    x::Float64
-    y::Float64
-    rx::SX
-    ry::SY
-    Ux::Vector{Float64}
-    Uy::Vector{Float64}
+struct Receiver{N, S}
+    x::NTuple{N, Float64}
+    stencils::S
+    U::NTuple{N, Vector{Float64}}
 end
 
-function Receiver(g::Grid, x, y, nt)
-    rx, ry = receiver_stencils(g, x, y)
-    return Receiver(x, y, rx, ry, fill(NaN, nt + 1), fill(NaN, nt + 1))
+function Receiver(g::Grid{N}, xr::NTuple{N, Real}, nt) where {N}
+    return Receiver(Float64.(xr), receiver_stencils(g, xr), ntuple(_ -> fill(NaN, nt + 1), N))
 end
 
 """
-    receiver_stencils(g::Grid, xr, yr) -> (rx, ry)
+    receiver_stencils(g::Grid{N}, xr) -> NTuple{N}
 
-Stencils of the bilinear interpolation at `(xr, yr)` for `Ux` (on `v[1] × c[2]`) and `Uy`
-(on `c[1] × v[2]`) of `g`, in local indices; see [`receiver_stencil`](@ref). A stencil
-`(i, j)` belongs to the owner of global cell `(i, j)`; on every other process it is `nothing`.
+Stencils of the multilinear interpolation at `xr` for each displacement component `U[k]` of
+`g`, which lives on the vertices `v[k]` along axis `k` and on the centres `c` along the others,
+in local indices; see [`receiver_stencil`](@ref). A stencil belongs to the owner of the global
+cell of its lower corner; on every other process it is `nothing`.
 """
-function receiver_stencils(g::Grid, xr, yr)
+function receiver_stencils(g::Grid{N}, xr) where {N}
     (; c, v) = global_coordinates(g.nglobal, g.l)
-    function local_stencil(xg, yg)
-        i, j, wx, wy = receiver_stencil(xg, yg, xr, yr)
-        i, j = i - g.offset[1], j - g.offset[2]
-        return i in g.owned[1] && j in g.owned[2] ? (i, j, wx, wy) : nothing
+    return ntuple(N) do k
+        i, w = receiver_stencil(ntuple(j -> j == k ? v[j] : c[j], N), xr)
+        i = i .- g.offset
+        all(map(in, i, g.owned)) ? (i, w) : nothing
     end
-    return local_stencil(v[1], c[2]), local_stencil(c[1], v[2])
 end
 
 """
@@ -43,7 +39,6 @@ end
 Record the displacements of `s` at time level `it` (counted from 0) into the traces of `r`.
 """
 function record!(r::Receiver, s::State, it)
-    r.Ux[it + 1] = bilinear_interp(s.U[1], r.rx)
-    r.Uy[it + 1] = bilinear_interp(s.U[2], r.ry)
+    foreach((A, U, st) -> U[it + 1] = multilinear_interp(A, st), s.U, r.U, r.stencils)
     return r
 end

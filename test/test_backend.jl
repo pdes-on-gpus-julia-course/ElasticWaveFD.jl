@@ -39,6 +39,18 @@ end
     @test Array(s.U[2]) ≈ [U0(x, y)[2] for x in g.c[1], y in g.v[2]]
 end
 
+@testset "receiver on the backend in $(N)D" for N in (2, 3)
+    # multilinear in each component, so the receiver interpolates exactly what set_initial!
+    # wrote; sizes and extents differ, so that swapped axes or coordinates change the values
+    U0 = (x...) -> ntuple(k -> k + sum(j * x[j] for j in 1:N) + k * prod(x), N)
+    n = (5, 3, 4)[1:N]
+    g = Grid(backend, n; l = (8.0, 6.0, 7.0)[1:N])
+    s = ElasticWaveFD.set_initial!(State(backend, n), g, U0)
+    xr = (0.7, -1.1, 0.4)[1:N]
+    r = ElasticWaveFD.record!(Receiver(g, xr, 0), s, 0)
+    @test all(only.(r.U) .≈ U0(xr...))
+end
+
 @testset "step! on the backend matches the CPU" begin
     # the backend module that `backend` dispatches to
     mod = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :

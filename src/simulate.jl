@@ -35,6 +35,6 @@ function simulate(
             callback(it, t)
         end
     end
-    foreach(r -> combine_traces!(backend, r.Ux, r.Uy), receivers)
+    foreach(r -> combine_traces!(backend, r.U...), receivers)
     return
 end
