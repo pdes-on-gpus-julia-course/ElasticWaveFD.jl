@@ -16,7 +16,7 @@ struct ROCmGPU <: Backend end
 """
     Distributed(backend; hide_communication = (16, 3))
 
-`backend` on each process of a grid split by ImplicitGlobalGrid; needs
+`backend` on each process of a 2D grid split by ImplicitGlobalGrid; needs
 `using ImplicitGlobalGrid`, with `init_global_grid(nx, ny, 1)` where `nx`, `ny` (cells
 including halos) are the local grid sizes. Fields built for it (`State`, `Material`) are
 the local arrays of this process, allocated on `backend` with these sizes.

@@ -6,7 +6,7 @@ CurrentModule = ElasticWaveFD
 
 ElasticWaveFD.jl supports:
 
-- simulating elastic waves in 2D on a staggered grid, with the material properties stored as arrays
+- simulating elastic waves in 2D and 3D on a staggered grid, with the material properties stored as arrays
   (so heterogeneous media only need a different initialisation),
 - running the same simulation on CPUs and GPUs,
 - verifying the solver against an exact solution and conservation laws,
@@ -34,8 +34,10 @@ with Hooke's law
 \end{aligned}
 ```
 
-The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
-All boundaries are free slip: zero normal displacement and zero shear stress.
+In 3D, ``\boldsymbol U = (U_x, U_y, U_z)``, with ``\sigma_{zz}``, ``\tau_{xz}`` and ``\tau_{yz}``
+analogous. The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and
+``v_s = \sqrt{G/\rho}``. By default, all boundaries are free slip: zero normal displacement and
+zero shear stress.
 
 ## Numerics
 
@@ -49,7 +51,7 @@ All boundaries are free slip: zero normal displacement and zero shear stress.
 | ``\tau_{xy}`` | vertices | ``(n_x+1) \times (n_y+1)`` |
 
 The density is averaged arithmetically onto the faces, the shear modulus harmonically onto the
-vertices ([`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
+vertices (edges in 3D, [`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
 
 ### Time stepping
 
@@ -60,12 +62,13 @@ Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
 3. displacements ``\boldsymbol U^{n+1} = \boldsymbol U^n + \Delta t\, \boldsymbol V^{n+1/2}``.
 
 The medium starts at rest, so the first velocity update is a half step. The time step is the CFL
-limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
+limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})`` (``+ 1/\Delta z^2`` in 3D), divided by 1.1.
 
 ### Boundary conditions
 
 [`Boundaries`](@ref) chooses what happens at the walls of the domain; pass it to
-[`setup_point_pulse`](@ref) as `boundaries`.
+[`setup_point_pulse`](@ref) as `boundaries`. 3D has free-slip walls only and runs on a single
+process.
 
 - **Free slip** (default): nothing moves through a wall (``V_n = 0`` on the boundary faces) and
   there is no shear stress along it (``\tau_{xy} = 0`` on the boundary vertices). Waves are
@@ -134,7 +137,8 @@ halved, i.e. the solver is second order (`scripts/convergence.jl`). The same hol
 from different directions and for different source and receiver positions
 (`scripts/convergence_sources.jl`). Mirroring a source across a symmetry line through the receiver
 gives the same errors up to round-off, which checks that the solver treats both directions
-identically.
+identically. In 3D, the errors also decrease by a factor of about 4, with different cell sizes
+along the axes (`test/integration.jl`).
 
 ### Pure P and pure S sources
 

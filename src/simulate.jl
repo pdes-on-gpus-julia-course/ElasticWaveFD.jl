@@ -4,7 +4,8 @@
 One time step in place: stresses from `U`, velocities advanced by `ΔtV`, displacements by `Δt`.
 The [`Grid`](@ref) `g` gives the cell size, the backend `s` lives on (a [`Distributed`](@ref) one
 also exchanges the velocity halos) and the position of the local grid in the global one.
-`boundary` are the [`BoundaryParameters`](@ref) (free surface, absorbing layers).
+`boundary` are the [`BoundaryParameters`](@ref) (free surface, absorbing layers). In 3D, only free
+slip on a single process is supported, else an `ArgumentError`.
 Here as a generic function such that backends can specialize for their array types.
 """
 function step! end

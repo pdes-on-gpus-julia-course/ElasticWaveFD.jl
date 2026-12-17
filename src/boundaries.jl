@@ -1,11 +1,11 @@
 """
     Boundaries(; free_surface = false, absorbing = 0, R = 0.03)
 
-Boundary conditions of the domain `[-lx/2, lx/2] × [-ly/2, ly/2]`. By default, all four walls
+Boundary conditions of the domain of a [`Grid`](@ref). By default, all walls
 are free slip: nothing moves through a wall and there is no shear stress along it, so the waves
-are reflected completely.
+are reflected completely. The other options are 2D only.
 
-- `free_surface = true`: the top wall `y = ly/2` is traction free (`σyy = τxy = 0`).
+- `free_surface = true`: the top wall `y = l[2]/2` is traction free (`σyy = τxy = 0`).
   It moves freely, and Rayleigh waves travel along it.
 - `absorbing = n`: absorbing layers of `n` cells along the walls (except a free surface), in
   which the velocities are damped, such that the waves leave the domain instead of coming back.
@@ -42,7 +42,7 @@ end
 """
     FREE_SLIP
 
-[`BoundaryParameters`](@ref) of four free-slip walls: no free surface, no absorbing layers. The
+[`BoundaryParameters`](@ref) of free-slip walls only: no free surface, no absorbing layers. The
 default of [`step!`](@ref) and [`simulate`](@ref).
 """
 const FREE_SLIP = BoundaryParameters(false, 0, (0.0, 0.0))
