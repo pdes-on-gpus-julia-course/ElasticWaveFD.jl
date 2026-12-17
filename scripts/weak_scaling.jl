@@ -21,13 +21,12 @@ the halo exchange of one that stops early never completes.
 """
 function time_per_step(backend, nx, nt, nwarm, comm)
     s, m, p = setup_point_pulse(backend, nx)
-    dx, dy = p.grid.d
     for _ in 1:nwarm
-        step!(backend, s, m, dx, dy, p.Δt, p.Δt)
+        step!(s, m, p.grid, p.Δt, p.Δt)
     end
     MPI.Barrier(comm)
     t = @elapsed for _ in 1:nt
-        step!(backend, s, m, dx, dy, p.Δt, p.Δt)
+        step!(s, m, p.grid, p.Δt, p.Δt)
     end
     return MPI.Allreduce(t, max, comm) / nt, MPI.Allreduce(t, min, comm) / nt
 end

@@ -18,7 +18,7 @@ cases = (
 
 runs = map(cases) do (name, boundaries)
     s, m, p = setup_point_pulse(backend, nx; pulse, ttot, boundaries)
-    E0 = energy(s, m, p.grid.d).E
+    E0 = energy(s, m, p.grid).E
     t, E = [0.0], [1.0]
     snap = Ref{Union{Nothing, Matrix{Float64}}}(nothing)
     # frames of Uy for the video, every nvis steps (a multiple of nout); Float32 to save memory
@@ -31,7 +31,7 @@ runs = map(cases) do (name, boundaries)
         nout,
         callback = (it, ti) -> begin
             push!(t, ti)
-            push!(E, energy(s, m, p.grid.d).E / E0)
+            push!(E, energy(s, m, p.grid).E / E0)
             isnothing(snap[]) && ti >= t_snap && (snap[] = Array(s.U[2]))
             if it % nvis == 0 || it == p.nt
                 push!(tf, ti)

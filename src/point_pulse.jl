@@ -31,8 +31,8 @@ function setup_point_pulse(
     receiver = Receiver(g, xr, nt)
     boundary = boundary_parameters(boundaries, g, vp)
     # fields and homogeneous medium, on `backend`
-    s = State(backend, n)
-    m = Material(backend, n, medium)
+    s = State(g)
+    m = Material(g, medium)
     set_initial!(s, g, initial_displacement(pulse))
     # seismograms
     tr = LinRange(0, ttot, nt + 1)
@@ -57,8 +57,7 @@ visualisation. The second form sets up and runs in one call (`kwargs` go to the 
 """
 function run_point_pulse(s::State, m::Material, p::NamedTuple; nout = p.nt,
         callback = (it, t) -> nothing)
-    (; backend, d) = p.grid
-    simulate(backend, s, m, (p.receiver,), d..., p.Δt, p.nt; nout, callback, p.boundary)
+    simulate(s, m, p.grid, (p.receiver,), p.Δt, p.nt; nout, callback, p.boundary)
     L2_err = map((U, Ue) -> norm(U - Ue) / norm(Ue), p.receiver.U, p.Ue)
     return (; L2_err)
 end

@@ -28,18 +28,15 @@ end
     BoundaryParameters
 
 What the time step needs to know about the [`Boundaries`](@ref) on this process, built by
-[`boundary_parameters`](@ref): whether the top wall is a free surface, the width `nb` (cells) and
-the maximum damping rates `η0 = (η0x, η0y)` of the absorbing layers along the walls normal to x
-and to y, and the position of the local grid in the
-global one (`offset`, `nglobal`), as the layers and the free surface are along the walls of the
-global domain. [`FREE_SLIP`](@ref) has neither.
+[`boundary_parameters`](@ref): whether the top wall is a free surface, and the width `nb` (cells)
+and the maximum damping rates `η0 = (η0x, η0y)` of the absorbing layers along the walls normal to
+x and to y. Where a face lies in the global domain, which the layers and the free surface depend
+on, the time step takes from the [`Grid`](@ref). [`FREE_SLIP`](@ref) has neither.
 """
 struct BoundaryParameters
     free_surface::Bool
     nb::Int
     η0::NTuple{2, Float64}
-    offset::NTuple{2, Int}
-    nglobal::NTuple{2, Int}
 end
 
 """
@@ -48,7 +45,7 @@ end
 [`BoundaryParameters`](@ref) of four free-slip walls: no free surface, no absorbing layers. The
 default of [`step!`](@ref) and [`simulate`](@ref).
 """
-const FREE_SLIP = BoundaryParameters(false, 0, (0.0, 0.0), (0, 0), (0, 0))
+const FREE_SLIP = BoundaryParameters(false, 0, (0.0, 0.0))
 
 """
     boundary_parameters(b::Boundaries, g::Grid, vpmax) -> BoundaryParameters
@@ -71,8 +68,7 @@ function boundary_parameters(b::Boundaries, g::Grid, vpmax)
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
     # rate for a layer of thickness L, which leaves the amplitude R after the way there and back
     η0(L) = nb == 0 ? 0.0 : 3 * vpmax * log(1 / b.R) / L
-    return BoundaryParameters(
-        b.free_surface, nb, map(d -> η0(nb * d), g.d), g.offset, g.nglobal)
+    return BoundaryParameters(b.free_surface, nb, map(d -> η0(nb * d), g.d))
 end
 
 # depth of a point at the distance `d` (cells) from a wall into its absorbing layer of `nb`

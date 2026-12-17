@@ -22,7 +22,7 @@ end
 
 # interior x and y faces; in the absorbing layers, the velocities are damped with the rate η
 # (implicitly, V_new = (V + ΔtV a) / (1 + η ΔtV)). The global position of a face, for the layers
-# and the free surface, is the local index plus the offset (`ox`, `oy`) of the local grid in the 
+# and the free surface, is the local index plus the offset (`ox`, `oy`) of the local grid in the
 # global one of `nxg × nyg` cells.
 @parallel_indices (ix, iy) function velocity!(
         Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
@@ -65,34 +65,36 @@ end
 end
 
 function velocities!(
-        ::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
+        g::ElasticWaveFD.Grid, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
     nx, ny = size(σxx)
     (; free_surface, nb) = b
-    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, b.offset, b.nglobal
+    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, g.offset, g.nglobal
     @parallel (1:nx, 1:ny) velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
         free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
     return
 end
 
 function velocities!(
-        backend::ElasticWaveFD.Distributed, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV,
-        _dx, _dy, b)
-    boundary_width = backend.hide_communication
+        g::ElasticWaveFD.Grid{<:Any, <:ElasticWaveFD.Distributed}, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy,
+        ΔtV, _dx, _dy, b)
+    boundary_width = g.backend.hide_communication
     # Interior update followed by halo exchange, i.e., no communication hiding
     if isnothing(boundary_width)
-        velocities!(backend.backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
-        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+        # The interior update from the non-distributed method above
+        @invoke velocities!(
+            g::ElasticWaveFD.Grid, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
+        ElasticWaveFD.exchange_halo!(g.backend, Vx, Vy)
         return
     end
     # Overlap the interior update with the halo exchange, i.e., communication hiding
     nx, ny = size(σxx)
     (; free_surface, nb) = b
-    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, b.offset, b.nglobal
+    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, g.offset, g.nglobal
     @hide_communication boundary_width begin
         @parallel (1:nx, 1:ny, 1:1) velocity!(
             Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
             free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
-        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+        ElasticWaveFD.exchange_halo!(g.backend, Vx, Vy)
     end
     return
 end
@@ -102,16 +104,16 @@ end
     return
 end
 
-function ElasticWaveFD.step!(backend::ElasticWaveFD.Backend, s::State{2, 1, <:Data.Array},
-        m::Material{2, 1, <:Data.Array}, dx, dy, Δt, ΔtV,
+function ElasticWaveFD.step!(s::State{2, 1, <:Data.Array}, m::Material{2, 1, <:Data.Array},
+        g::ElasticWaveFD.Grid{2}, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP)
     (Ux, Uy), (Vx, Vy), (σxx, σyy), (τxy,) = s.U, s.V, s.σ, s.τ
     (; K, G) = m
     (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
-    _dx, _dy = 1 / dx, 1 / dy
+    _dx, _dy = 1 ./ g.d
     nx, ny = size(σxx)
     @parallel (1:nx, 1:ny) stresses!(σxx, σyy, τxy, Ux, Uy, K, G, Gv, _dx, _dy)
-    velocities!(backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
+    velocities!(g, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b)
     @parallel (1:(nx + 1), 1:ny) displacement!(Ux, Vx, Δt)
     @parallel (1:nx, 1:(ny + 1)) displacement!(Uy, Vy, Δt)
     return

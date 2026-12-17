@@ -7,9 +7,9 @@ The axis pairs `(i, j)`, `i < j`, that carry a shear stress: `((1, 2),)` (τxy) 
 shear_axes(::Val{N}) where {N} = Tuple((i, j) for j in 2:N for i in 1:(j - 1))
 
 """
-    State(backend::Backend, n::NTuple{N, Integer})
+    State(g::Grid)
 
-Fields of a grid with `n` cells, zero, allocated on `backend`: displacements `U[k]` and
+Fields of the local grid of `g`, zero, allocated on its backend: displacements `U[k]` and
 velocities `V[k]` on the faces normal to axis `k`, normal stresses `σ[k]` in the cell
 centres, shear stresses `τ[m]` on the edges of the `m`-th axis pair in `shear_axes`, where
 they stay zero on the boundary (free slip). The volumetric strain `θ` is not stored, but
@@ -22,18 +22,36 @@ struct State{N, M, A <: AbstractArray{<:Any, N}}
     τ::NTuple{M, A}
 end
 
+State(g::Grid) = State(g.backend, g.n)
 State(d::Distributed, n::NTuple{N, Integer}) where {N} = State(d.backend, n)
 
 """
+    set_initial!(s::State{N}, g::Grid{N}, U0)
+
+Set the displacements of `s` to `U0(x...) -> U` (an `N`-tuple) at their faces of `g`: `U[k]`
+on the vertices `v[k]` along axis `k` and on the centres `c` along the others. Evaluated on
+the backend of `s`.
+"""
+function set_initial!(s::State{N}, g::Grid{N}, U0) where {N}
+    # coordinates `x` along axis `k`, as an array that broadcasts along that axis
+    along(x, k) = reshape(x, ntuple(j -> j == k ? length(x) : 1, N))
+    for k in 1:N
+        x = ntuple(j -> along(j == k ? g.v[j] : g.c[j], j), N)
+        s.U[k] .= getindex.(U0.(x...), k)
+    end
+    return s
+end
+
+"""
     Material(ρ, K, G)
-    Material(backend::Backend, n::NTuple{N, Integer}, medium::Homogeneous)
+    Material(g::Grid, medium::Homogeneous)
 
 Elastic properties on the staggered grid from the cell-centre arrays of density `ρ`, bulk
 modulus `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
 arithmetically onto the interior faces normal to axis `k` and stored inverted (`_ρ[k]` =
 1/ρ), and `G` harmonically onto the interior edges of the `m`-th axis pair in `shear_axes`
-(`Gv[m]`). The second constructor builds them for `medium` on a grid with `n` cells on
-`backend`.
+(`Gv[m]`). The second constructor builds them for `medium` on the local grid of `g`, on its
+backend.
 """
 struct Material{N, M, A <: AbstractArray{<:Any, N}}
     K::A
@@ -54,6 +72,8 @@ function Material(ρ::AbstractArray{<:Any, N}, K::AbstractArray{<:Any, N},
     end
     return Material(K, G, _ρ, Gv)
 end
+
+Material(g::Grid, medium::Homogeneous) = Material(g.backend, g.n, medium)
 
 function Material(d::Distributed, n::NTuple{N, Integer}, medium::Homogeneous) where {N}
     return Material(d.backend, n, medium)

@@ -32,9 +32,9 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, d) = sqrt(prod(d)) * norm(A)
 
 """
-    energy(s::State{2}, m::Material{2}, d::NTuple{2}) -> (; E, Ek, Ep)
+    energy(s::State{2}, m::Material{2}, g::Grid{2}) -> (; E, Ek, Ep)
 
-Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m`.
+Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m` on the grid `g`.
 
 - `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces and the faces
   of a free surface (half a cell).
@@ -43,8 +43,8 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
   where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
 - `E = Ek + Ep`.
 """
-@views function energy(s::State{2}, m::Material{2}, d::NTuple{2})
-    _dx, _dy = 1 ./ d
+@views function energy(s::State{2}, m::Material{2}, g::Grid{2})
+    _dx, _dy = 1 ./ g.d
     (Ux, Uy), (Vx, Vy) = s.U, s.V
     (; K, G) = m
     (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
@@ -60,7 +60,7 @@ Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m
         (Uy[2:end, 2:(end - 1)] .- Uy[1:(end - 1), 2:(end - 1)]) .* _dx
     # elastic energy
     Ep = 0.5 * (sum(@. K * θ^2 + 2G * (εxx^2 + εyy^2 - θ^2 / 3)) + sum(@. Gv * γ^2))
-    dA = 1.0 / (_dx * _dy)
+    dA = prod(g.d)
     return (; E = (Ek + Ep) * dA, Ek = Ek * dA, Ep = Ep * dA)
 end
 
