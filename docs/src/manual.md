@@ -35,11 +35,15 @@ with Hooke's law
 ```
 
 In 3D, ``\boldsymbol U = (U_x, U_y, U_z)``, with ``\sigma_{zz}``, ``\tau_{xz}`` and ``\tau_{yz}``
-analogous. The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and
-``v_s = \sqrt{G/\rho}``. By default, all boundaries are free slip: zero normal displacement and
-zero shear stress.
+analogous. The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
+By default, all boundaries are free slip: zero normal displacement and zero shear stress; a free
+surface and absorbing layers are optional (see [Boundary conditions](@ref)).
 
 ## Numerics
+
+The equations are discretised with finite differences on a staggered grid, the scheme that
+Virieux (1986) introduced for P-SV waves; Moczo et al. (2014) give a comprehensive introduction to
+finite differences in seismology (see [References](@ref)).
 
 ### Staggered grid
 
@@ -59,7 +63,9 @@ vertices (edges in 3D, [`Material`](@ref)). Every difference is centred, so the 
 
 ### Time stepping
 
-Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
+Time is integrated with the leapfrog scheme: the velocities live at the half steps, between the
+displacements and stresses at the full steps, so the scheme is second order in time as well. Each
+step is written as:
 
 1. stresses from the displacements ``\boldsymbol U^n``,
 2. velocities ``\boldsymbol V^{n+1/2} = \boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma^n / \rho``,
@@ -110,7 +116,8 @@ each face, so they cost no memory traffic and work on several processes too.
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
 - `p`, a named tuple of everything that stays on the CPU: the [`Receiver`](@ref) `p.receiver`
   with the seismograms `p.receiver.U[k]`, the exact ones `p.Ue[k]` at the times `p.tr`, the
-  [`Grid`](@ref) `p.grid` and the scalars.
+  initial condition `p.pulse` (a [`PointPulse`](@ref)), the boundary conditions `p.boundary`
+  ([`BoundaryParameters`](@ref)), the [`Grid`](@ref) `p.grid` and the scalars (`p.Δt`, `p.nt`).
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
 time and returns their relative L2 errors `L2_err[k]`; a single time step is [`step!`](@ref).
@@ -119,6 +126,38 @@ time and returns their relative L2 errors `L2_err[k]`; a single time step is [`s
 s, m, p = setup_point_pulse(ThreadsCPU(), 256; ttot = 7.0)
 err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 ```
+
+[`setup_point_pulse`](@ref) is the homogeneous reference case. For other media, initial
+conditions or receivers, build the pieces yourself: a [`Grid`](@ref), the fields
+[`State`](@ref), the [`Material`](@ref), the [`Boundaries`](@ref), and run [`simulate`](@ref).
+
+The material can be any heterogeneous medium, defined as a function `medium(x...) -> (; ρ, K, G)`
+that takes the coordinates of a point (`x, y` in 2D, `x, y, z` in 3D) and returns its density,
+bulk and shear modulus as a named tuple; [`Material`](@ref)`(g, medium)` builds the material from
+it. The function is evaluated on the CPU at the cell centres, and the results are converted to the
+array type of the backend, so the same medium works on every backend and on several processes.
+A [`Homogeneous`](@ref) medium is such a function. For example, two layers with a slower one below
+``y = 0``:
+
+```julia
+using ElasticWaveFD
+g = Grid(ThreadsCPU(), (256, 256))
+s = State(g)
+set_initial!(s, g, initial_displacement(PointPulse()))
+# (; ρ, K, G) at the point (x, y): vp = 0.8 below y = 0, else 1; ρ = 1 and vs = vp/√3
+function two_layers(x, y)
+    vp = y < 0 ? 0.8 : 1.0
+    return Homogeneous(; vp)(x, y)
+end
+m = Material(g, two_layers)
+Δt, nt = stable_time_step_size(g, 1.0, 7.0) 
+receivers = [Receiver(g, (1.5, 0.0), nt)]
+b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 20), g, 1.0)
+simulate(s, m, g, receivers, Δt, nt; nout = nt, callback = (it, t) -> nothing, boundary = b)
+```
+
+Alternatively, [`Material`](@ref)`(ρ, K, G)` takes the three properties as arrays in the cell
+centres; they must already be arrays of the backend, e.g. converted with `adapt(g.backend, ρ)`.
 
 ## Backends
 
@@ -131,6 +170,12 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
 device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
 with `Array(s.U[1])`.
+
+To run on several processes (several GPUs or CPU nodes), wrap a backend in
+[`Distributed`](@ref)`(backend)`, after `init_global_grid` of ImplicitGlobalGrid.jl: the domain is
+split into one local grid per process, which exchange the velocities on their boundaries (halos)
+in every step, by default hidden behind the interior update. The same code then runs on one or
+many processes; see [Running on Daint (CSCS)](@ref) and [Performance and scaling](@ref).
 
 ## Verification
 
@@ -173,11 +218,14 @@ Rayleigh wave whose speed agrees with ``c_R = v_s\sqrt{2 - 2/\sqrt3}`` within 2 
 
 ```math
 T_\text{eff} = \frac{A_\text{eff}}{t_\text{it}}, \qquad
-A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes},
+A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes}\ \text{(2D)}, \qquad
+A_\text{eff} = (2 \cdot 6 + 8)\, n_x n_y n_z \cdot 8\ \text{bytes}\ \text{(3D)},
 ```
 
-where ``U_x``, ``U_y``, ``V_x``, ``V_y`` are read and written and the five material arrays only
-read, and compares it with the throughput of a plain memory copy on the same backend.
+(the displacements and velocities read and written, the material arrays only read) and compares
+it with the throughput of a plain memory copy on the same backend; `scripts/weak_scaling.jl`
+measures the weak scaling on several GPUs. It measures 2D or 3D (with the argument `3`). The results on Daint are on
+the page [Performance and scaling](@ref).
 
 ## Scripts
 
