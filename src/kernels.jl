@@ -108,7 +108,8 @@ end
 end
 
 @parallel_indices (ix, iy, iz) function velocity!(
-        V::NTuple{3}, σ::NTuple{3}, τ::NTuple{3}, _ρ::NTuple{3}, ΔtV, _d)
+        V::NTuple{3}, σ::NTuple{3}, τ::NTuple{3}, _ρ::NTuple{3}, ΔtV, _d,
+        free_surface, nb, η0, o, ng)
     (Vx, Vy, Vz), (σxx, σyy, σzz), (τxy, τxz, τyz) = V, σ, τ
     (_ρx, _ρy, _ρz), (_dx, _dy, _dz) = _ρ, _d
     nx, ny, nz = size(σxx)
@@ -166,13 +167,6 @@ function velocities!(
     return
 end
 
-function velocities!(g::ElasticWaveFD.Grid{3}, V, σ, τ, _ρ, ΔtV, _d, b)
-    (b.free_surface || b.nb > 0) &&
-        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
-    @parallel map(n -> 1:n, g.n) velocity!(V, σ, τ, _ρ, ΔtV, _d)
-    return
-end
-
 function velocities!(
         ::ElasticWaveFD.Grid{3, <:ElasticWaveFD.Distributed}, _, _, _, _, _, _, _)
     throw(ArgumentError("3D runs on a single process only"))
@@ -192,6 +186,8 @@ end
 function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
         m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP) where {N}
+    N == 3 && (b.free_surface || b.nb > 0) &&
+        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     _d = 1 ./ g.d
     @parallel map(n -> 1:n, g.n) stresses!(s.σ, s.τ, s.U, m.K, m.G, m.Gv, _d)
     velocities!(g, s.V, s.σ, s.τ, m._ρ, ΔtV, _d, b)
