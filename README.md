@@ -26,8 +26,10 @@ For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
 
 ## Documentation
 
-- The [manual](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/manual/) explains
+- The [Manual](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/manual/) explains
   the model, the numerics, the backends and the verification.
+- The [Examples](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/examples/)
+  walk through the demos in [`examples/`](examples).
 - [Running on Daint (CSCS)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/daint/)
   shows how to run on the GH200 nodes of Daint.
 - [Performance and scaling](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/performance/)
@@ -72,4 +74,5 @@ has a BibTeX entry.
 Large language models were used during the development of this package. In particular, Claude (Anthropic) assisted as a tutor
 when writing the source code to answer questions about Julia syntax, troubleshoot syntax errors and help resolve Julia-related issues,
 particularly when working on Daint. It was also used to generate parts of (plotting) scripts, parts of the CI pipeline, and the
-documentation setup
+documentation setup. The demo scripts in `examples/` and the description of their physical setups on the Examples page of
+the documentation were generated with AI.

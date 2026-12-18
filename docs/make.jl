@@ -20,6 +20,7 @@ makedocs(;
     pages = [
         "Home" => "index.md",
         "Manual" => "manual.md",
+        "Examples" => "examples.md",
         "Performance and scaling" => "performance.md",
         "Running on Daint (CSCS)" => "daint.md",
         "References" => "references.md",
