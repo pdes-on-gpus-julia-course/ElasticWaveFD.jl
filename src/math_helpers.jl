@@ -2,6 +2,15 @@
 lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
 hi(A, k) = selectdim(A, k, 2:size(A, k))
 
+# Cross product `r × a`.
+function cross(r::NTuple{3}, a::NTuple{3})
+    return (r[2] * a[3] - r[3] * a[2],
+        r[3] * a[1] - r[1] * a[3],
+        r[1] * a[2] - r[2] * a[1])
+end
+# In 2D, `a = a e_z` is normal to the plane, so `r × a` lies in the plane.
+cross(r::NTuple{2}, a::Real) = (a * r[2], -a * r[1])
+
 """
     divergence(U::NTuple{N}, d::NTuple{N, Real}) -> θ
 
