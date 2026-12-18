@@ -129,27 +129,35 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 
 [`setup_point_pulse`](@ref) is the homogeneous reference case. For other media, initial
 conditions or receivers, build the pieces yourself: a [`Grid`](@ref), the fields
-[`State`](@ref), the [`Material`](@ref) from arrays of density, bulk and shear modulus in the cell
-centres (any heterogeneous medium), the [`Boundaries`](@ref), and run [`simulate`](@ref). For
-example, two layers with a slower one below ``y = 0``:
+[`State`](@ref), the [`Material`](@ref), the [`Boundaries`](@ref), and run [`simulate`](@ref).
+
+The material can be any heterogeneous medium, defined as a function `medium(x...) -> (; ρ, K, G)`
+that takes the coordinates of a point (`x, y` in 2D, `x, y, z` in 3D) and returns its density,
+bulk and shear modulus as a named tuple; [`Material`](@ref)`(g, medium)` builds the material from
+it. The function is evaluated on the CPU at the cell centres, and the results are converted to the
+array type of the backend, so the same medium works on every backend and on several processes.
+A [`Homogeneous`](@ref) medium is such a function. For example, two layers with a slower one below
+``y = 0``:
 
 ```julia
 using ElasticWaveFD
 g = Grid(ThreadsCPU(), (256, 256))
 s = State(g)
-ElasticWaveFD.set_initial!(s, g, ElasticWaveFD.initial_displacement(PointPulse()))
-vp = [y < 0 ? 0.8 : 1.0 for x in g.c[1], y in g.c[2]]   # P-wave velocity in the cell centres
-vs = vp ./ sqrt(3)
-ρ = ones(g.n...)
-G = ρ .* vs .^ 2
-m = Material(ρ, ρ .* vp .^ 2 .- 4G ./ 3, G)              # ρ, K, G
-Δt, nt = ElasticWaveFD.stable_time_step_size(g, maximum(vp), 7.0)
+set_initial!(s, g, initial_displacement(PointPulse()))
+# (; ρ, K, G) at the point (x, y): vp = 0.8 below y = 0, else 1; ρ = 1 and vs = vp/√3
+function two_layers(x, y)
+    vp = y < 0 ? 0.8 : 1.0
+    return Homogeneous(; vp)(x, y)
+end
+m = Material(g, two_layers)
+Δt, nt = stable_time_step_size(g, 1.0, 7.0) 
 receivers = [Receiver(g, (1.5, 0.0), nt)]
-b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 20), g, maximum(vp))
+b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 20), g, 1.0)
 simulate(s, m, g, receivers, Δt, nt; nout = nt, callback = (it, t) -> nothing, boundary = b)
 ```
 
-On a GPU, pass `ρ`, `K` and `G` to [`Material`](@ref) as arrays of the device (e.g. `CuArray`).
+Alternatively, [`Material`](@ref)`(ρ, K, G)` takes the three properties as arrays in the cell
+centres; they must already be arrays of the backend, e.g. converted with `adapt(g.backend, ρ)`.
 
 ## Backends
 
