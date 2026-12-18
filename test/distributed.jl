@@ -28,9 +28,9 @@ function serial(; kwargs...)
     return (; err = run_point_pulse(s, m, p), p.receiver)
 end
 const ref = serial()
-# 2D only: with a free surface and absorbing layers, which depend on the global position
+# with a free surface and absorbing layers, which depend on the global position
 const boundaries = Boundaries(; free_surface = true, absorbing = 8)
-const ref_bc = N == 2 ? serial(; boundaries) : nothing
+const ref_bc = serial(; boundaries)
 
 me, = init_global_grid(n..., ntuple(_ -> 1, 3 - N)...; dimx = dims[1], dimy = dims[2],
     dimz = N == 3 ? dims[3] : 1, select_device = false, quiet = true)
@@ -52,13 +52,11 @@ end
         @test same_traces(p.receiver, ref.receiver)
         @test all(isapprox.(err.L2_err, ref.err.L2_err; rtol = 1e-10))
     end
-    if N == 2
-        @testset "free surface and absorbing layers, hide_communication = $widths" for widths in (true, false)
-            s, m, p = setup_point_pulse(
-                Distributed(backend; hide_communication = widths), n; boundaries)
-            run_point_pulse(s, m, p)
-            @test same_traces(p.receiver, ref_bc.receiver)
-        end
+    @testset "free surface and absorbing layers, hide_communication = $widths" for widths in (true, false)
+        s, m, p = setup_point_pulse(
+            Distributed(backend; hide_communication = widths), n; kw..., boundaries)
+        run_point_pulse(s, m, p)
+        @test same_traces(p.receiver, ref_bc.receiver)
     end
     @test_throws ArgumentError Distributed(backend; hide_communication = (16, 2))
     # one width more than axes

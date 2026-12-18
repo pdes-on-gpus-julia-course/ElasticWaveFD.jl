@@ -207,10 +207,23 @@ end
         end
         @test_throws ArgumentError Boundaries(; absorbing = -1)
         @test_throws ArgumentError Boundaries(; R = 0.0)
-        # 3D has free-slip walls only
-        g3 = Grid(backend, (16, 16, 16))
-        @test ElasticWaveFD.free_slip(g3).η0 == (0.0, 0.0, 0.0)
-        @test_throws ArgumentError setup_point_pulse(
-            backend, 32; boundaries = Boundaries(; absorbing = 16))
+        @test ElasticWaveFD.free_slip(Grid(backend, (16, 16, 16))).η0 == (0.0, 0.0, 0.0)
+        @testset "3D: $name" for (name, boundaries) in (
+            ("free slip", Boundaries()), ("free surface", Boundaries(; free_surface = true)),
+            ("absorbing", Boundaries(; absorbing = 16)),
+            ("free surface + absorbing", Boundaries(; free_surface = true, absorbing = 16)))
+            # 64³ cells, a wider pulse than in 2D (4 cells); ~460 steps
+            pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), ε = 0.5, Aψ = (0.0, 0.1, 0.1))
+            s, m, p = setup_point_pulse(
+                backend, (64, 64, 64); pulse, xr = (1.5, 0.0, 0.0), ttot = 30.0, boundaries)
+            E0, E = energies(s, m, p)
+            if boundaries.absorbing == 0
+                @test maximum(abs, E .- E0) < 0.2 * E0
+                n = length(E) ÷ 10
+                @test abs(sum(E[(end - n + 1):end]) - sum(E[1:n])) / n < 1e-2 * E0
+            else
+                @test last(E) < 1e-2 * E0
+            end
+        end
     end
 end

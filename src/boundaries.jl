@@ -1,12 +1,13 @@
 """
     Boundaries(; free_surface = false, absorbing = 0, R = 0.03)
 
-Boundary conditions of the domain of a [`Grid`](@ref). By default, all walls
+Boundary conditions of the domain of a [`Grid`](@ref), in 2D and 3D. By default, all walls
 are free slip: nothing moves through a wall and there is no shear stress along it, so the waves
-are reflected completely. The other options are 2D only.
+are reflected completely. The top is the upper wall of the last axis: `y = l[2]/2` in 2D,
+`z = l[3]/2` in 3D.
 
-- `free_surface = true`: the top wall `y = l[2]/2` is traction free (`σyy = τxy = 0`).
-  It moves freely, and Rayleigh waves travel along it.
+- `free_surface = true`: the top wall is traction free (`σyy = τxy = 0` in 2D,
+  `σzz = τxz = τyz = 0` in 3D). It moves freely, and Rayleigh waves travel along it.
 - `absorbing = n`: absorbing layers of `n` cells along the walls (except a free surface), in
   which the velocities are damped, such that the waves leave the domain instead of coming back.
 - `R`: the amplitude that is left of a wave after it has crossed an absorbing layer to the wall
@@ -58,14 +59,12 @@ where two layers overlap, in the corners). The quadratic profile starts gently, 
 enter the layer with little reflection. A wave of speed `c` decays in space at the rate `η/2c`, so
 after crossing a layer of thickness `L = nb Δx` to the wall and back it has the amplitude
 `exp(-∫ η dx / c) = exp(-η0 L / 3c)` left. This is `R` for `η0 = 3 vpmax ln(1/R) / L`; slower
-waves (S) are damped more. With `Δx ≠ Δy`, the layers of `nb` cells are `L = nb Δx` thick along
-the left and right walls and `nb Δy` along the bottom and top, so each direction gets its own
-`η0`, and all layers reach the same `R`.
+waves (S) are damped more. With different cell sizes, the layers of `nb` cells along the walls
+normal to axis `k` are `L = nb d[k]` thick, so each axis gets its own `η0[k]`, and all layers
+reach the same `R`.
 """
 function boundary_parameters(b::Boundaries, g::Grid, vpmax)
     nb = b.absorbing
-    length(g.n) == 3 && (b.free_surface || nb > 0) &&
-        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     2nb < minimum(g.nglobal) ||
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
     # rate for a layer of thickness L, which leaves the amplitude R after the way there and back
@@ -78,15 +77,33 @@ end
 @inline layer_depth(d, nb) = max(nb - d, zero(d)) / nb
 
 """
-    damping_rate(η0x, η0y, nb, free_surface, dl, dr, db, dt)
+    damping_rate(η0, nb, free_surface, dlo, dhi)
 
-Damping rate `η` of the absorbing layers at a point with the distances `dl`, `dr`, `db`, `dt`
-(cells) from the left, right, bottom and top wall: `η0x px² + η0y py²` with the depths `px`, `py`
-into the layers along x and y. A free surface on top has no layer.
+Damping rate `η` of the absorbing layers at a point with the distances `dlo[k]` and `dhi[k]`
+(cells) from the lower and upper wall of axis `k`: `Σₖ η0[k] p[k]²` with the depths `p[k]` into
+the layers along axis `k`. A free surface on top (the upper wall of the last axis) has no layer.
 """
-@inline function damping_rate(η0x, η0y, nb, free_surface, dl, dr, db, dt)
+@inline function damping_rate(η0::NTuple{N, Float64}, nb, free_surface, dlo::NTuple{N, Float64},
+        dhi::NTuple{N, Float64}) where {N}
     nb == 0 && return 0.0
-    px = max(layer_depth(dl, nb), layer_depth(dr, nb))
-    py = free_surface ? layer_depth(db, nb) : max(layer_depth(db, nb), layer_depth(dt, nb))
-    return η0x * px^2 + η0y * py^2
+    p = ntuple(Val(N)) do k
+        lo = layer_depth(dlo[k], nb)
+        return free_surface && k == N ? lo : max(lo, layer_depth(dhi[k], nb))
+    end
+    return sum(η0 .* p .^ 2)
+end
+
+"""
+    face_damping(η0, nb, free_surface, k, i, o, ng)
+
+[`damping_rate`](@ref) on the face normal to axis `k` with the local index `i` (a tuple over the
+axes), in a local grid at the offset `o` in the global one of `ng` cells. Along axis `k` the face
+lies on the vertex `o[k] + i[k]`, along the others in the centre `o[j] + i[j]`.
+"""
+@inline function face_damping(η0::NTuple{N, Float64}, nb, free_surface, k, i::NTuple{N, Int}, o,
+        ng) where {N}
+    g = i .+ o
+    dlo = ntuple(j -> j == k ? g[j] - 1.0 : g[j] - 0.5, Val(N))
+    dhi = ntuple(j -> j == k ? ng[j] + 1.0 - g[j] : ng[j] - g[j] + 0.5, Val(N))
+    return damping_rate(η0, nb, free_surface, dlo, dhi)
 end

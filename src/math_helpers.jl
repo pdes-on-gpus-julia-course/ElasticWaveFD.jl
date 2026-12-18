@@ -2,6 +2,9 @@
 lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
 hi(A, k) = selectdim(A, k, 2:size(A, k))
 
+inner(A, k) = selectdim(A, k, 2:(size(A, k) - 1)) # A without first and last entry along k
+top(A) = selectdim(A, N, size(A, N))
+
 # Cross product `r × a`.
 function cross(r::NTuple{3}, a::NTuple{3})
     return (r[2] * a[3] - r[3] * a[2],
@@ -41,36 +44,37 @@ to compare the curl and the divergence which live on grids of different size (ce
 norm_L2(A, d) = sqrt(prod(d)) * norm(A)
 
 """
-    energy(s::State{2}, m::Material{2}, g::Grid{2}) -> (; E, Ek, Ep)
+    energy(s::State{N}, m::Material{N}, g::Grid{N}) -> (; E, Ek, Ep)
 
-Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dA` of the state `s` in the medium `m` on the grid `g`.
+Total energy `E = ∫ ½ρ|V|² + ½ σ:ε dV` of the state `s` in the medium `m` on the grid `g`.
 
-- `Ek`: kinetic energy `½ρ(Vx² + Vy²)`, with `Vx`, `Vy` on the interior faces and the faces
-  of a free surface (half a cell).
+- `Ek`: kinetic energy `½ρ Σₖ V[k]²`, with `V[k]` on the interior faces normal to axis `k`, and
+  on the top faces of a free surface (half a cell; zero for a free-slip wall).
 - `Ep`: elastic energy `½ σ:ε` of the current displacement `U`. With Hooke's law this is
-  `½[Kθ² + 2G(εxx² + εyy² - θ²/3)]` in the cell centres plus `½ G γ²` in the interior vertices,
-  where `θ = ∇⋅U` and `γ = ∂Ux/∂y + ∂Uy/∂x = 2εxy`.
+  `½[Kθ² + 2G(Σₖ εₖₖ² - θ²/3)]` in the cell centres plus `½ G γᵢⱼ²` on the interior edges of
+  each axis pair `(i, j)` in `shear_axes`, where `θ = ∇⋅U` and `γᵢⱼ = ∂Uᵢ/∂xⱼ + ∂Uⱼ/∂xᵢ = 2εᵢⱼ`.
 - `E = Ek + Ep`.
 """
-@views function energy(s::State{2}, m::Material{2}, g::Grid{2})
-    _dx, _dy = 1 ./ g.d
-    (Ux, Uy), (Vx, Vy) = s.U, s.V
+function energy(s::State{N}, m::Material{N}, g::Grid{N}) where {N}
+    _d = 1 ./ g.d
+    (; U, V) = s
     (; K, G) = m
-    (_ρx, _ρy), (Gv,) = m._ρ, m.Gv
     # kinetic energy
-    Ek = 0.5 * (sum(Vx[2:(end - 1), :] .^ 2 ./ _ρx) + sum(Vy[:, 2:(end - 1)] .^ 2 ./ _ρy))
-    # free surface: faces hold half a cell (zero for a free-slip wall)
-    Ek += 0.25 * sum(Vy[:, end] .^ 2 ./ _ρy[:, end])
-    # strains of the current displacement
-    εxx = (Ux[2:end, :] .- Ux[1:(end - 1), :]) .* _dx
-    εyy = (Uy[:, 2:end] .- Uy[:, 1:(end - 1)]) .* _dy
-    θ = εxx .+ εyy
-    γ = (Ux[2:(end - 1), 2:end] .- Ux[2:(end - 1), 1:(end - 1)]) .* _dy .+
-        (Uy[2:end, 2:(end - 1)] .- Uy[1:(end - 1), 2:(end - 1)]) .* _dx
+    Ek = 0.5 * sum(k -> sum(inner(V[k], k) .^ 2 ./ m._ρ[k]), 1:N)
+
+    Ek += 0.25 * sum(top(V[N]) .^ 2 ./ top(m._ρ[N]))
+    # normal strains in the centres and shear strains on the interior edges
+    ε = ntuple(k -> (hi(U[k], k) .- lo(U[k], k)) .* _d[k], N)
+    θ = sum(ε)
+    γ = map(shear_axes(Val(N))) do (i, j)
+        Ui, Uj = inner(U[i], i), inner(U[j], j)
+        return (hi(Ui, j) .- lo(Ui, j)) .* _d[j] .+ (hi(Uj, i) .- lo(Uj, i)) .* _d[i]
+    end
     # elastic energy
-    Ep = 0.5 * (sum(@. K * θ^2 + 2G * (εxx^2 + εyy^2 - θ^2 / 3)) + sum(@. Gv * γ^2))
-    dA = prod(g.d)
-    return (; E = (Ek + Ep) * dA, Ek = Ek * dA, Ep = Ep * dA)
+    Ep = 0.5 * (sum(@. K * θ^2 + 2G * (-θ^2 / 3)) + sum(εk -> sum(2 .* G .* εk .^ 2), ε) +
+          sum(((Gm, γm),) -> sum(Gm .* γm .^ 2), zip(m.Gv, γ)))
+    dV = prod(g.d)
+    return (; E = (Ek + Ep) * dV, Ek = Ek * dV, Ep = Ep * dV)
 end
 
 """

@@ -69,12 +69,9 @@ end
         V::NTuple{2}, σ::NTuple{2}, τ::NTuple{1}, _ρ::NTuple{2}, ΔtV, _d,
         free_surface, nb, η0, o, ng)
     (Vx, Vy), (σxx, σyy), (τxy,), (_ρx, _ρy), (_dx, _dy) = V, σ, τ, _ρ, _d
-    (η0x, η0y), (ox, oy), (nxg, nyg) = η0, o, ng
     nx, ny = size(σxx)
     if ix < nx
-        gx, gy = ox + ix + 1, oy + iy
-        η = ElasticWaveFD.damping_rate(
-            η0x, η0y, nb, free_surface, gx - 1, nxg + 1 - gx, gy - 0.5, nyg - gy + 0.5)
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 1, (ix + 1, iy), o, ng)
         Vx[ix + 1, iy] = (Vx[ix + 1, iy] +
                           ΔtV *
                           (
@@ -83,9 +80,7 @@ end
                           ) * _ρx[ix, iy]) / (1 + η * ΔtV)
     end
     if iy < ny
-        gx, gy = ox + ix, oy + iy + 1
-        η = ElasticWaveFD.damping_rate(
-            η0x, η0y, nb, free_surface, gx - 0.5, nxg - gx + 0.5, gy - 1, nyg + 1 - gy)
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 2, (ix, iy + 1), o, ng)
         Vy[ix, iy + 1] = (Vy[ix, iy + 1] +
                           ΔtV *
                           (
@@ -97,10 +92,8 @@ end
     # mirror image σyy = -σyy[ix, ny] half a cell above imposes, and τxy = 0 on the top
     # vertices (they are never updated), so ∂σyy/∂y = -2σyy[ix, ny]/Δy. The density is the one
     # of the face below.
-    if free_surface && iy == ny && oy + ny == nyg
-        gx = ox + ix
-        η = ElasticWaveFD.damping_rate(
-            η0x, η0y, nb, free_surface, gx - 0.5, nxg - gx + 0.5, nyg, 0)
+    if free_surface && iy == ny && o[2] + ny == ng[2]
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 2, (ix, ny + 1), o, ng)
         Vy[ix, ny + 1] = (Vy[ix, ny + 1] -
                           ΔtV * 2 * σyy[ix, ny] * _dy * _ρy[ix, ny - 1]) / (1 + η * ΔtV)
     end
@@ -115,28 +108,42 @@ end
     nx, ny, nz = size(σxx)
     # interior faces; the wall-normal velocities stay zero (free slip)
     if ix < nx && iy <= ny && iz <= nz
-        Vx[ix + 1, iy, iz] += ΔtV *
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 1, (ix + 1, iy, iz), o, ng)
+        Vx[ix + 1, iy, iz] = (Vx[ix + 1, iy, iz] +
+                              ΔtV *
                               (
                                   (σxx[ix + 1, iy, iz] - σxx[ix, iy, iz]) * _dx +
                                   (τxy[ix + 1, iy + 1, iz] - τxy[ix + 1, iy, iz]) * _dy +
                                   (τxz[ix + 1, iy, iz + 1] - τxz[ix + 1, iy, iz]) * _dz
-                              ) * _ρx[ix, iy, iz]
+                              ) * _ρx[ix, iy, iz]) / (1 + η * ΔtV)
     end
     if ix <= nx && iy < ny && iz <= nz
-        Vy[ix, iy + 1, iz] += ΔtV *
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 2, (ix, iy + 1, iz), o, ng)
+        Vy[ix, iy + 1, iz] = (Vy[ix, iy + 1, iz] +
+                              ΔtV *
                               (
                                   (σyy[ix, iy + 1, iz] - σyy[ix, iy, iz]) * _dy +
                                   (τxy[ix + 1, iy + 1, iz] - τxy[ix, iy + 1, iz]) * _dx +
                                   (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy + 1, iz]) * _dz
-                              ) * _ρy[ix, iy, iz]
+                              ) * _ρy[ix, iy, iz]) / (1 + η * ΔtV)
     end
     if ix <= nx && iy <= ny && iz < nz
-        Vz[ix, iy, iz + 1] += ΔtV *
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 3, (ix, iy, iz + 1), o, ng)
+        Vz[ix, iy, iz + 1] = (Vz[ix, iy, iz + 1] +
+                              ΔtV *
                               (
                                   (σzz[ix, iy, iz + 1] - σzz[ix, iy, iz]) * _dz +
                                   (τxz[ix + 1, iy, iz + 1] - τxz[ix, iy, iz + 1]) * _dx +
                                   (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy, iz + 1]) * _dy
-                              ) * _ρz[ix, iy, iz]
+                              ) * _ρz[ix, iy, iz]) / (1 + η * ΔtV)
+    end
+    # free surface on top (z): as in 2D, σzz is mirrored and τxz = τyz = 0 on the top edges,
+    # so ∂σzz/∂z = -2σzz[ix, iy, nz]/Δz
+    if free_surface && ix <= nx && iy <= ny && iz == nz && o[3] + nz == ng[3]
+        η = ElasticWaveFD.face_damping(η0, nb, free_surface, 3, (ix, iy, nz + 1), o, ng)
+        Vz[ix, iy, nz + 1] = (Vz[ix, iy, nz + 1] -
+                              ΔtV * 2 * σzz[ix, iy, nz] * _dz * _ρz[ix, iy, nz - 1]) /
+                             (1 + η * ΔtV)
     end
     return
 end
@@ -181,8 +188,6 @@ end
 function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
         m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
         b::ElasticWaveFD.BoundaryParameters{N} = ElasticWaveFD.free_slip(g)) where {N}
-    N == 3 && (b.free_surface || b.nb > 0) &&
-        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     _d = 1 ./ g.d
     @parallel map(n -> 1:n, g.n) stresses!(s.σ, s.τ, s.U, m.K, m.G, m.Gv, _d)
     velocities!(g, s.V, s.σ, s.τ, m._ρ, ΔtV, _d, b)
