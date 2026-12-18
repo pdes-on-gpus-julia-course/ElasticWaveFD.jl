@@ -156,6 +156,8 @@ b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 20), g, 1.0)
 simulate(s, m, g, receivers, Δt, nt; nout = nt, callback = (it, t) -> nothing, boundary = b)
 ```
 
+More complex examples are shown in [Examples](@ref).
+
 Alternatively, [`Material`](@ref)`(ρ, K, G)` takes the three properties as arrays in the cell
 centres; they must already be arrays of the backend, e.g. converted with `adapt(g.backend, ρ)`.
 
