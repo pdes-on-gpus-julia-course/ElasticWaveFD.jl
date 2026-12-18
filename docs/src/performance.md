@@ -4,7 +4,7 @@ A time step reads and writes a few arrays and does only a few arithmetic operati
 its speed is limited by the memory bandwidth, not by the arithmetic. The performance is therefore
 measured as an effective memory throughput and compared with the bandwidth of the hardware, as
 in the course (see [References](@ref)). This page shows the measurements on one device and the
-weak scaling on up to 16 GPUs of Daint.
+weak scaling on up to 16 GPUs of Daint in 2D and 3D.
 
 ## Effective memory throughput
 
@@ -18,7 +18,8 @@ at least: the displacements and velocities ``U_x``, ``U_y``, ``V_x``, ``V_y`` ca
 step to step and are read and written once (``2 \cdot 4``), the five material arrays ``K``,
 ``G``, ``1/\rho_x``, ``1/\rho_y``, ``G_v`` are only read (5). The stresses are intermediate results
 and do not count. ``T_\text{eff}`` is compared with ``T_\text{peak}``, the throughput of a plain
-memory copy on the same device.
+memory copy on the same device. In 3D, ``A_\text{eff} = (2 \cdot 6 + 8)\, n_x n_y n_z \cdot 8``
+bytes (see [3D](@ref)). The 2D case is explained here.
 
 The kernels move more than ``A_\text{eff}``, because they write the stresses and read them again
 in the next kernel:
@@ -93,6 +94,43 @@ widths of the strips, ``(8, 3)``, ``(16, 3)`` or ``(32, 3)``, make no difference
 98.6 % on 16 GPUs). Together, the 16 GPUs
 reach ``N \cdot T_\text{eff} \approx 29`` TB/s.
 
+## 3D
+
+In 3D, a step has to move at least 20 arrays per cell: the six displacements and velocities
+``U_x``, ``U_y``, ``U_z``, ``V_x``, ``V_y``, ``V_z``, read and written (``2 \cdot 6``), and eight
+material arrays, only read (``K``, ``G``, three ``1/\rho`` and three ``G_v``). The kernels move 38:
+14 for the stresses, 15 for the velocities and 9 for the displacements. The bound is therefore
+``20/38 \approx 0.53``, a bit lower than in 2D.
+
+On one GH200 (``T_\text{peak} = 3.39`` TB/s), `scripts/performance.jl 3`:
+
+| Grid | ``t_\text{it}`` [ms] | ``T_\text{eff}`` [GB/s] | ``T_\text{eff}/T_\text{peak}`` |
+|---|---|---|---|
+| ``64^3``  | 0.072  | 579  | 0.17 |
+| ``128^3`` | 0.245  | 1371 | 0.40 |
+| ``256^3`` | 1.584  | 1695 | 0.50 |
+| ``512^3`` | 12.470 | 1722 | **0.51** |
+
+At ``512^3``, ``0.51`` of the bound ``0.53`` is about 97 % of the bandwidth, almost as in 2D
+(98 %). Small grids leave the GPU idle even more than in 2D.
+
+For the weak scaling, every GPU has ``512^3`` cells,on process grids from ``2 \times 1 \times 1`` to ``4 \times 2 \times 2``:
+
+![Weak scaling in 3D on Daint: parallel efficiency and total effective throughput against the number of GPUs](assets/weak_scaling_3d.png)
+
+| GPUs | Nodes | with hiding, (16, 3, 3) | without hiding |
+|---|---|---|---|
+| 1  | 1 | 100.0 % | 100.0 % |
+| 2  | 1 | 98.8 %  | 97.3 % |
+| 4  | 1 | 97.9 %  | 94.4 % |
+| 8  | 2 | 97.7 %  | 88.1 % |
+| 16 | 4 | 97.4 %  | 85.4 % |
+
+In 3D, every GPU exchanges whole faces of ``512^2`` cells with up to six neighbours, instead of
+lines with up to four. Without hiding, the efficiency drops to 85.4 %.Hidden behind the interior
+update the efficiency stays at 97.4 %; the 16 GPUs reach ``N \cdot T_\text{eff} \approx 26`` TB/s.
+The default ``(16, 3, 3)`` is the best of the three.
+
 ## Reproducing the measurements
 
 On Daint, as described in [Running on Daint (CSCS)](@ref):
@@ -106,6 +144,9 @@ for n in 1 2 4 8 16; do
 done
 ```
 
+For 3D, give both scripts the argument `3` (`scripts/performance.jl 3`,
+`scripts/weak_scaling.jl 3`); the weak scaling then appends to `results/weak_scaling_3d.csv`.
+
 `scripts/weak_scaling.jl` times 200 steps after 10 warm-up steps on every process, takes the time
 of the slowest process (all processes wait for it in the next halo exchange) and appends it to
-`results/weak_scaling.csv`, once for each strip width and once without hiding.
+`results/weak_scaling_{N}d.csv`, once for each strip width and once without hiding.

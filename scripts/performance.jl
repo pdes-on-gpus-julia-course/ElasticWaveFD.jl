@@ -54,9 +54,12 @@ const n_eff = N == 2 ? 2 * 4 + 5 : 2 * 6 + 8
 sizes = N == 2 ? (256, 512, 1024, 2048) :
         backend_name == "Threads" ? (64, 128, 256) : (64, 128, 256, 512)
 
-setup(n) = N == 2 ? setup_point_pulse(backend, n) :
-           setup_point_pulse(backend, (n, n, n);
-    pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1)), xr = (1.5, 0.0, 0.0))
+function setup(n)
+    N == 2 ? setup_point_pulse(backend, n) :
+    setup_point_pulse(backend, (n, n, n);
+        pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1)), xr = (
+            1.5, 0.0, 0.0))
+end
 
 # effective throughput of the solver
 @printf("%dD, %d arrays per cell\n", N, n_eff)

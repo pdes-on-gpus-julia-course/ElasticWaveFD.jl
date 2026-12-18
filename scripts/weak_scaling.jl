@@ -14,10 +14,12 @@ nwarm = 10
 
 n_eff = N == 2 ? 2 * 4 + 5 : 2 * 6 + 8
 kw = N == 2 ? (;) :
-     (; pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1)), xr = (1.5, 0.0, 0.0))
+     (; pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1)),
+    xr = (1.5, 0.0, 0.0))
 
 # Slurm gives each process its own GPU (--gpus-per-task=1, see docs/src/daint.md)
-me, dims, nprocs, _, comm = init_global_grid(nx, nx, N == 3 ? nx : 1; select_device = false,
+me, dims, nprocs, _, comm = init_global_grid(
+    nx, nx, N == 3 ? nx : 1; select_device = false,
     quiet = true)
 
 """

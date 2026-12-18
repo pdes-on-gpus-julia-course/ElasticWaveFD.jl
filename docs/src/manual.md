@@ -63,7 +63,9 @@ vertices (edges in 3D, [`Material`](@ref)). Every difference is centred, so the 
 
 ### Time stepping
 
-Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
+Time is integrated with the leapfrog scheme: the velocities live at the half steps, between the
+displacements and stresses at the full steps, so the scheme is second order in time as well. Each
+step is written as:
 
 1. stresses from the displacements ``\boldsymbol U^n``,
 2. velocities ``\boldsymbol V^{n+1/2} = \boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma^n / \rho``,
@@ -114,7 +116,8 @@ each face, so they cost no memory traffic and work on several processes too.
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
 - `p`, a named tuple of everything that stays on the CPU: the [`Receiver`](@ref) `p.receiver`
   with the seismograms `p.receiver.U[k]`, the exact ones `p.Ue[k]` at the times `p.tr`, the
-  [`Grid`](@ref) `p.grid` and the scalars.
+  initial condition `p.pulse` (a [`PointPulse`](@ref)), the boundary conditions `p.boundary`
+  ([`BoundaryParameters`](@ref)), the [`Grid`](@ref) `p.grid` and the scalars (`p.Δt`, `p.nt`).
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
 time and returns their relative L2 errors `L2_err[k]`; a single time step is [`step!`](@ref).
@@ -123,6 +126,30 @@ time and returns their relative L2 errors `L2_err[k]`; a single time step is [`s
 s, m, p = setup_point_pulse(ThreadsCPU(), 256; ttot = 7.0)
 err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 ```
+
+[`setup_point_pulse`](@ref) is the homogeneous reference case. For other media, initial
+conditions or receivers, build the pieces yourself: a [`Grid`](@ref), the fields
+[`State`](@ref), the [`Material`](@ref) from arrays of density, bulk and shear modulus in the cell
+centres (any heterogeneous medium), the [`Boundaries`](@ref), and run [`simulate`](@ref). For
+example, two layers with a slower one below ``y = 0``:
+
+```julia
+using ElasticWaveFD
+g = Grid(ThreadsCPU(), (256, 256))
+s = State(g)
+ElasticWaveFD.set_initial!(s, g, ElasticWaveFD.initial_displacement(PointPulse()))
+vp = [y < 0 ? 0.8 : 1.0 for x in g.c[1], y in g.c[2]]   # P-wave velocity in the cell centres
+vs = vp ./ sqrt(3)
+ρ = ones(g.n...)
+G = ρ .* vs .^ 2
+m = Material(ρ, ρ .* vp .^ 2 .- 4G ./ 3, G)              # ρ, K, G
+Δt, nt = ElasticWaveFD.stable_time_step_size(g, maximum(vp), 7.0)
+receivers = [Receiver(g, (1.5, 0.0), nt)]
+b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 20), g, maximum(vp))
+simulate(s, m, g, receivers, Δt, nt; nout = nt, callback = (it, t) -> nothing, boundary = b)
+```
+
+On a GPU, pass `ρ`, `K` and `G` to [`Material`](@ref) as arrays of the device (e.g. `CuArray`).
 
 ## Backends
 
@@ -135,6 +162,12 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
 device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
 with `Array(s.U[1])`.
+
+To run on several processes (several GPUs or CPU nodes), wrap a backend in
+[`Distributed`](@ref)`(backend)`, after `init_global_grid` of ImplicitGlobalGrid.jl: the domain is
+split into one local grid per process, which exchange the velocities on their boundaries (halos)
+in every step, by default hidden behind the interior update. The same code then runs on one or
+many processes; see [Running on Daint (CSCS)](@ref) and [Performance and scaling](@ref).
 
 ## Verification
 
@@ -177,11 +210,13 @@ Rayleigh wave whose speed agrees with ``c_R = v_s\sqrt{2 - 2/\sqrt3}`` within 2 
 
 ```math
 T_\text{eff} = \frac{A_\text{eff}}{t_\text{it}}, \qquad
-A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes},
+A_\text{eff} = (2 \cdot 4 + 5)\, n_x n_y \cdot 8\ \text{bytes}\ \text{(2D)}, \qquad
+A_\text{eff} = (2 \cdot 6 + 8)\, n_x n_y n_z \cdot 8\ \text{bytes}\ \text{(3D)},
 ```
 
-and compares it with the throughput of a plain memory copy on the same backend;
-`scripts/weak_scaling.jl` measures the weak scaling on several GPUs. The results on Daint are on
+(the displacements and velocities read and written, the material arrays only read) and compares
+it with the throughput of a plain memory copy on the same backend; `scripts/weak_scaling.jl`
+measures the weak scaling on several GPUs. It measures 2D or 3D (with the argument `3`). The results on Daint are on
 the page [Performance and scaling](@ref).
 
 ## Scripts
