@@ -61,7 +61,7 @@ done
 ```
 
 Process 0 prints the results; `scripts/weak_scaling.jl` also appends them to
-`results/weak_scaling.csv`.
+`results/weak_scaling_{N}d.csv`.
 
 ## Troubleshooting
 

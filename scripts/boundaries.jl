@@ -109,6 +109,6 @@ tf = first(runs).tf
 Label(fig[0, 1:3], @lift(@sprintf("Uy at t = %5.2f", tf[$k])); fontsize = 18)
 axE = energy_axis(fig[2, 1:3])
 vlines!(axE, @lift([tf[$k]]); color = :black)
-record(fig, joinpath(results_dir, "boundaries.mp4"), eachindex(tf); framerate = 20) do i
+CairoMakie.record(fig, joinpath(results_dir, "boundaries.mp4"), eachindex(tf); framerate = 20) do i
     k[] = i
 end
