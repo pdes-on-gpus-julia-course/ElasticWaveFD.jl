@@ -1,6 +1,8 @@
 """
 Backend the fields live on. Each device type has a backend module, compiled with that
 ParallelStencil backend, which adds the constructors that allocate on it and `step!`.
+`adapt(backend, x)` converts the arrays in `x` (an array, a `State`, a `Material`) to
+its backend arrays (e.g. CuArray).
 """
 abstract type Backend end
 
@@ -40,6 +42,8 @@ struct Distributed{B <: Backend, W <: Union{Bool, Tuple{Vararg{Int}}}} <: Backen
         return new{B, W}(backend, hide_communication)
     end
 end
+
+Adapt.adapt_storage(d::Distributed, A) = Adapt.adapt_storage(d.backend, A)
 
 """
     boundary_width(backend::Distributed, N) -> Union{Nothing, NTuple{N, Int}}
