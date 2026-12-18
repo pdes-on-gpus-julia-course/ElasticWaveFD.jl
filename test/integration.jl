@@ -207,6 +207,9 @@ end
         end
         @test_throws ArgumentError Boundaries(; absorbing = -1)
         @test_throws ArgumentError Boundaries(; R = 0.0)
+        # 3D has free-slip walls only
+        g3 = Grid(backend, (16, 16, 16))
+        @test ElasticWaveFD.free_slip(g3).η0 == (0.0, 0.0, 0.0)
         @test_throws ArgumentError setup_point_pulse(
             backend, 32; boundaries = Boundaries(; absorbing = 16))
     end

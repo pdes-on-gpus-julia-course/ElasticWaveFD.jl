@@ -22,10 +22,11 @@ end
     end
     # Distributed runs, one MPI job per process grid; the processes inherit BACKEND
     if selected("distributed.jl")
-        @testset "Distributed $(dimx)×$(dimy)" for (dimx, dimy) in ((2, 1), (2, 2))
-            mpi = `$(MPI.mpiexec()) -n $(dimx * dimy) $(Base.julia_cmd())
+        # 2D on 2 × 1 and 2 × 2, 3D on 2 × 1 × 2 processes (exchanges along x and z)
+        @testset "Distributed $(join(dims, "×"))" for dims in ((2, 1), (2, 2), (2, 1, 2))
+            mpi = `$(MPI.mpiexec()) -n $(prod(dims)) $(Base.julia_cmd())
                    --project=$(Base.active_project()) -t 1
-                   $(joinpath(@__DIR__, "distributed.jl")) $dimx $dimy`
+                   $(joinpath(@__DIR__, "distributed.jl")) $dims`
             @test success(pipeline(mpi; stdout, stderr))
         end
     end
