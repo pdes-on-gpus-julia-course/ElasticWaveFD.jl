@@ -160,16 +160,11 @@ function velocities!(
     end
     # Overlap the interior update with the halo exchange, i.e., communication hiding
     @hide_communication boundary_width begin
-        @parallel (map(n -> 1:n, g.n)..., 1:1) velocity!(
+        @parallel (map(n -> 1:n, g.n)..., ntuple(_ -> 1:1, 3 - N)...) velocity!(
             V, σ, τ, _ρ, ΔtV, _d, b.free_surface, b.nb, b.η0, g.offset, g.nglobal)
         ElasticWaveFD.exchange_halo!(g.backend, V...)
     end
     return
-end
-
-function velocities!(
-        ::ElasticWaveFD.Grid{3, <:ElasticWaveFD.Distributed}, _, _, _, _, _, _, _)
-    throw(ArgumentError("3D runs on a single process only"))
 end
 
 @parallel_indices (ix, iy) function displacement!(U, V, Δt)
