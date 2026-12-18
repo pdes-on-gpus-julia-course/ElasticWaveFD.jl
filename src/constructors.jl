@@ -1,6 +1,8 @@
 # Included into each backend module after its `@init_parallel_stencil` and
 # `const BackendType`: adds the `State` and `Material` constructors for that backend,
-# allocated with its `@zeros` and `@fill`.
+# allocated with its `@zeros` and `@fill`, and `adapt` to its `Data.Array`.
+
+ElasticWaveFD.Adapt.adapt_storage(::BackendType, A::AbstractArray) = convert(Data.Array, A)
 
 function ElasticWaveFD.State(::BackendType, n::NTuple{N, Integer}) where {N}
     # zeros with one node more along each axis in dims

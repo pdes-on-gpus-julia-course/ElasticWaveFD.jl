@@ -4,18 +4,19 @@ using Test
 # fallback if this test is called directly
 @isdefined(backend) || include("backend.jl")
 
-@testset "backend Data.Array" begin
+@testset "adapt to the backend arrays" begin
+    # integers, so that a missing conversion to Float64 changes the type
+    A = adapt(backend, [1 2; 3 4])
     if backend_name == "Threads"
-        @test ElasticWaveFD.ThreadsBackend.Data.Array{2} <: Array{Float64, 2}
+        @test A isa Array{Float64, 2}
     elseif backend_name == "CUDA"
-        ext = Base.get_extension(ElasticWaveFD, :ElasticWaveFDCUDAExt)
-        @test ext.Data.Array{2} <: CUDA.CuArray{Float64, 2}
+        @test A isa CUDA.CuArray{Float64, 2}
     elseif backend_name == "AMDGPU"
-        ext = Base.get_extension(ElasticWaveFD, :ElasticWaveFDAMDGPUExt)
-        @test ext.Data.Array{2} <: AMDGPU.ROCArray{Float64, 2}
+        @test A isa AMDGPU.ROCArray{Float64, 2}
     else
-        error("no Data.Array test for backend $backend_name")
+        error("no array type test for backend $backend_name")
     end
+    @test Array(A) == [1 2; 3 4]
 end
 
 # all sizes differ, so that a swapped axis changes a size
@@ -51,16 +52,36 @@ end
     @test all(only.(r.U) .≈ U0(xr...))
 end
 
+@testset "Material from a medium function in $(N)D" for N in (2, 3)
+    medium(x...) = (ρ = 1 + x[1]^2, K = 2 + x[2]^2, G = 1 + prod(abs2, x))
+    g = Grid(backend, (5, 3, 4)[1:N])
+    m = adapt(Array, Material(g, medium))
+    at(f) = [getfield(medium(x...), f) for x in Iterators.product(g.c...)]
+    @test m.K ≈ at(:K)
+    @test m.G ≈ at(:G)
+    ρ = at(:ρ)
+    @test m._ρ[1] ≈
+          2 ./
+          (ρ[1:(end - 1), ntuple(_ -> :, N - 1)...] .+ ρ[2:end, ntuple(_ -> :, N - 1)...])
+end
+
+@testset "adapt State and Material to the backend" begin
+    # check conversion also on CPU as there Float32 should be converted to Float64
+    s_cpu, m_cpu, _ = setup_point_pulse(ThreadsCPU(), (5, 3))
+    f32(A) = Float32.(A)
+    s32 = State(map.(f32, (s_cpu.U, s_cpu.V, s_cpu.σ, s_cpu.τ))...)
+    m32 = Material(f32(m_cpu.K), f32(m_cpu.G), map(f32, m_cpu._ρ), map(f32, m_cpu.Gv))
+    s, m, _ = setup_point_pulse(backend, (5, 3))
+    @test adapt(backend, s32) isa typeof(s) && adapt(backend, m32) isa typeof(m)
+    @test all(Array.(adapt(backend, s32).U) .== s32.U)
+    @test all(Array.(adapt(backend, m32).Gv) .== m32.Gv)
+end
+
 pulse3D = PointPulse(; xs = (0.0, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1))
 @testset "step! on the backend matches the CPU in $(length(n))D" for (n, kw) in (
     ((64, 64), (;)), ((24, 20, 16), (; pulse = pulse3D, xr = (1.5, 0.0, 0.0))))
-    # the backend module that `backend` dispatches to
-    mod = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :
-          Base.get_extension(ElasticWaveFD, Symbol(:ElasticWaveFD, backend_name, :Ext))
-
     s_cpu, m_cpu, p_cpu = setup_point_pulse(ThreadsCPU(), n; kw...)
     s, m, p = setup_point_pulse(backend, n; kw...)
-    @test s.U[1] isa mod.Data.Array && m.K isa mod.Data.Array
     ElasticWaveFD.step!(s_cpu, m_cpu, p_cpu.grid, p_cpu.Δt, p_cpu.Δt / 2)
     ElasticWaveFD.step!(s, m, p.grid, p.Δt, p.Δt / 2)
     @test all(k -> Array(s.U[k]) ≈ s_cpu.U[k], eachindex(n))
