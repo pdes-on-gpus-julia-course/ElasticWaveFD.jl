@@ -50,6 +50,10 @@ zero shear stress.
 | ``\sigma_{xx}``, ``\sigma_{yy}``, ``K``, ``G`` | cell centres | ``n_x \times n_y`` |
 | ``\tau_{xy}`` | vertices | ``(n_x+1) \times (n_y+1)`` |
 
+In 3D, ``U_z``, ``V_z`` are on the z-faces, ``\sigma_{zz}`` in the cell centres, and the shear
+stresses on the edges: ``\tau_{xy}`` on the edges along z (``(n_x+1) \times (n_y+1) \times n_z``),
+``\tau_{xz}`` along y and ``\tau_{yz}`` along x.
+
 The density is averaged arithmetically onto the faces, the shear modulus harmonically onto the
 vertices (edges in 3D, [`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
 
@@ -67,8 +71,8 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})`` (``+ 1/\Delta z^2`` in 3D
 ### Boundary conditions
 
 [`Boundaries`](@ref) chooses what happens at the walls of the domain; pass it to
-[`setup_point_pulse`](@ref) as `boundaries`. 3D has free-slip walls only and runs on a single
-process.
+[`setup_point_pulse`](@ref) as `boundaries`. 3D has free-slip walls only (an `ArgumentError`
+otherwise); like 2D, it runs on one or several processes.
 
 - **Free slip** (default): nothing moves through a wall (``V_n = 0`` on the boundary faces) and
   there is no shear stress along it (``\tau_{xy} = 0`` on the boundary vertices). Waves are

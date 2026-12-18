@@ -180,7 +180,7 @@ end
 
 function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
         m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
-        b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP) where {N}
+        b::ElasticWaveFD.BoundaryParameters{N} = ElasticWaveFD.free_slip(g)) where {N}
     N == 3 && (b.free_surface || b.nb > 0) &&
         throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     _d = 1 ./ g.d

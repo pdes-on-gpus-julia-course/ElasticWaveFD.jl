@@ -26,6 +26,9 @@ including halos, `nz = 1` in 2D) are the local grid sizes. Fields built for it (
 exchange overlaps with the interior updates. Each is at least 3, the distance from the edge
 the exchange sends. `true` takes 16 along x and 3 along the other axes; with `false`, the
 communication and interior updates are not overlapped, and custom widths can be specified.
+The local grid needs more cells than twice the width along each axis (at least 33 along x for
+`true`), so that an interior is left to hide the exchange behind; otherwise ParallelStencil
+throws an error.
 """
 struct Distributed{B <: Backend, W <: Union{Bool, Tuple{Vararg{Int}}}} <: Backend
     backend::B

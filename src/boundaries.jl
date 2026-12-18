@@ -31,7 +31,7 @@ What the time step needs to know about the [`Boundaries`](@ref) on this process,
 [`boundary_parameters`](@ref): whether the top wall is a free surface, and the width `nb` (cells)
 and the maximum damping rate `η0[k]` of the absorbing layers along the walls normal to axis `k`.
 Where a face lies in the global domain, which the layers and the free surface depend on, the time
-step takes from the [`Grid`](@ref). [`FREE_SLIP`](@ref) has neither.
+step takes from the [`Grid`](@ref). [`free_slip`](@ref) has neither.
 """
 struct BoundaryParameters{N}
     free_surface::Bool
@@ -40,12 +40,12 @@ struct BoundaryParameters{N}
 end
 
 """
-    FREE_SLIP
+    free_slip(g::Grid) -> BoundaryParameters
 
-[`BoundaryParameters`](@ref) of free-slip walls only: no free surface, no absorbing layers. The
-default of [`step!`](@ref) and [`simulate`](@ref).
+[`BoundaryParameters`](@ref) of free-slip walls only, on a grid of the dimension of `g`: no
+free surface, no absorbing layers. The default of [`step!`](@ref) and [`simulate`](@ref).
 """
-const FREE_SLIP = BoundaryParameters(false, 0, (0.0, 0.0))
+free_slip(::Grid{N}) where {N} = BoundaryParameters(false, 0, ntuple(_ -> 0.0, N))
 
 """
     boundary_parameters(b::Boundaries, g::Grid, vpmax) -> BoundaryParameters
@@ -64,6 +64,8 @@ the left and right walls and `nb Δy` along the bottom and top, so each directio
 """
 function boundary_parameters(b::Boundaries, g::Grid, vpmax)
     nb = b.absorbing
+    length(g.n) == 3 && (b.free_surface || nb > 0) &&
+        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     2nb < minimum(g.nglobal) ||
         throw(ArgumentError("absorbing layers of $nb cells do not fit in $(g.nglobal) cells"))
     # rate for a layer of thickness L, which leaves the amplitude R after the way there and back
