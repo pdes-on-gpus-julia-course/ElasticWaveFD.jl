@@ -47,6 +47,6 @@ jobs:
       - name: Install JuliaFormatter
         run: julia -e 'using Pkg; Pkg.add(name = "JuliaFormatter", version = "2")'
       - name: Run JuliaFormatter
-        run: julia -e 'using JuliaFormatter; format(["src", "test", "scripts"])'
+        run: julia -e 'using JuliaFormatter; format(["src", "test", "scripts", "examples"])'
       - name: Check that nothing changed
         run: git diff --exit-code
