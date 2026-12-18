@@ -52,6 +52,19 @@ end
     @test all(only.(r.U) .≈ U0(xr...))
 end
 
+@testset "Material from a medium function in $(N)D" for N in (2, 3)
+    medium(x...) = (ρ = 1 + x[1]^2, K = 2 + x[2]^2, G = 1 + prod(abs2, x))
+    g = Grid(backend, (5, 3, 4)[1:N])
+    m = adapt(Array, Material(g, medium))
+    at(f) = [getfield(medium(x...), f) for x in Iterators.product(g.c...)]
+    @test m.K ≈ at(:K)
+    @test m.G ≈ at(:G)
+    ρ = at(:ρ)
+    @test m._ρ[1] ≈
+          2 ./
+          (ρ[1:(end - 1), ntuple(_ -> :, N - 1)...] .+ ρ[2:end, ntuple(_ -> :, N - 1)...])
+end
+
 @testset "adapt State and Material to the backend" begin
     # check conversion also on CPU as there Float32 should be converted to Float64
     s_cpu, m_cpu, _ = setup_point_pulse(ThreadsCPU(), (5, 3))

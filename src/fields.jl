@@ -46,14 +46,15 @@ end
 
 """
     Material(ρ, K, G)
-    Material(g::Grid, medium::Homogeneous)
+    Material(g::Grid, medium)
 
 Elastic properties on the staggered grid from the cell-centre arrays of density `ρ`, bulk
 modulus `K` and shear modulus `G`: `K` and `G` stay in the centres, `ρ` is averaged
 arithmetically onto the interior faces normal to axis `k` and stored inverted (`_ρ[k]` =
 1/ρ), and `G` harmonically onto the interior edges of the `m`-th axis pair in `shear_axes`
-(`Gv[m]`). The second constructor builds them for `medium` on the local grid of `g`, on its
-backend.
+(`Gv[m]`). The second constructor builds them on the local grid of `g`, on its backend, from
+`medium(x...) -> (; ρ, K, G)`, the properties at the point `x`; it is evaluated on the CPU at
+the cell centres, so it may be any Julia function, and a [`Homogeneous`](@ref) medium is one.
 """
 struct Material{N, M, A <: AbstractArray{<:Any, N}}
     K::A
@@ -76,6 +77,14 @@ function Material(ρ::AbstractArray{<:Any, N}, K::AbstractArray{<:Any, N},
 end
 
 Material(g::Grid, medium::Homogeneous) = Material(g.backend, g.n, medium)
+
+function Material(g::Grid, medium)
+    # evaluate medium at every cell center x
+    p = map(x -> medium(x...), Iterators.product(g.c...))
+    # three arrays to the backend, averaged onto the faces and edges there
+    on_backend(f) = adapt(g.backend, map(q -> Float64(getfield(q, f)), p))
+    return Material(on_backend(:ρ), on_backend(:K), on_backend(:G))
+end
 
 function Material(d::Distributed, n::NTuple{N, Integer}, medium::Homogeneous) where {N}
     return Material(d.backend, n, medium)
