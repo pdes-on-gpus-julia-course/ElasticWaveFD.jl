@@ -16,7 +16,8 @@ function selected(name)
 end
 
 @testset "ElasticWaveFD.jl ($backend_name)" begin
-    for file in ("test_backend.jl", "aqua.jl", "integration.jl", "reference.jl")
+    for file in ("test_backend.jl", "aqua.jl", "analytic.jl", "integration.jl",
+        "reference.jl")
         selected(file) && include(file)
     end
     # Distributed runs, one MPI job per process grid; the processes inherit BACKEND

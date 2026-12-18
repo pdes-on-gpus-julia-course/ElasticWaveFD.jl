@@ -4,7 +4,12 @@
 Point pulse of width `ε` at `xs` in an `N`-dimensional medium at rest. Its initial displacement
 is `U = ∇φ + ∇×(ψ a)`, with the P and S potentials `φ = Aφ ε / (r² + ε²)^((N+1)/2)` and `ψ` (the
 same with amplitude 1), and the rotation axis `a = Aψ e_z` in 2D, the 3-tuple `a = Aψ` in 3D. Set
-`Aφ` or `Aψ` to zero for a pure S or a pure P source.
+`Aφ` or `Aψ` to zero for a pure S or a pure P source. The defaults are 2D; in 3D, give `xs` and
+`Aψ` with three components:
+
+```julia
+PointPulse(; xs = (0.0, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1))
+```
 """
 struct PointPulse{N, T}
     xs::NTuple{N, Float64}
