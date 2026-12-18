@@ -3,7 +3,7 @@ lo(A, k) = selectdim(A, k, 1:(size(A, k) - 1))
 hi(A, k) = selectdim(A, k, 2:size(A, k))
 
 inner(A, k) = selectdim(A, k, 2:(size(A, k) - 1)) # A without first and last entry along k
-top(A) = selectdim(A, N, size(A, N))
+top(A) = selectdim(A, ndims(A), size(A, ndims(A)))
 
 # Cross product `r × a`.
 function cross(r::NTuple{3}, a::NTuple{3})

@@ -212,7 +212,7 @@ end
             ("free slip", Boundaries()), ("free surface", Boundaries(; free_surface = true)),
             ("absorbing", Boundaries(; absorbing = 16)),
             ("free surface + absorbing", Boundaries(; free_surface = true, absorbing = 16)))
-            # 64³ cells, a wider pulse than in 2D (4 cells); ~460 steps
+            
             pulse = PointPulse(; xs = (-1.5, 0.0, 0.0), ε = 0.5, Aψ = (0.0, 0.1, 0.1))
             s, m, p = setup_point_pulse(
                 backend, (64, 64, 64); pulse, xr = (1.5, 0.0, 0.0), ttot = 30.0, boundaries)
