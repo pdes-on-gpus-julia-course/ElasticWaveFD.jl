@@ -19,6 +19,7 @@ For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
 ## Documentation
 
 - The [Manual](@ref) explains the model, the numerics, the backends and the verification.
+- [Examples](@ref) shows more complex applications of this package.
 - [Performance and scaling](@ref) shows the memory throughput on one GPU and the weak scaling on
   up to 16 GPUs of Daint.
 - [Running on Daint (CSCS)](@ref) shows how to run on the GH200 nodes of Daint.
