@@ -1,10 +1,11 @@
 module ElasticWaveFD
 
+using Adapt: Adapt, adapt
 using LinearAlgebra: norm
 
 export State, Material, PointPulse, Receiver, Boundaries, simulate, step!, U_exact,
        setup_point_pulse, run_point_pulse, divergence, curl, norm_L2, energy, ThreadsCPU,
-       CUDAGPU, ROCmGPU, Distributed, Grid
+       CUDAGPU, ROCmGPU, Distributed, Grid, adapt
 
 include("backends.jl")
 include("media.jl")

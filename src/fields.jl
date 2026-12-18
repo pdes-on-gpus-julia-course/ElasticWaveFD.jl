@@ -25,6 +25,8 @@ end
 State(g::Grid) = State(g.backend, g.n)
 State(d::Distributed, n::NTuple{N, Integer}) where {N} = State(d.backend, n)
 
+Adapt.@adapt_structure State
+
 """
     set_initial!(s::State{N}, g::Grid{N}, U0)
 
@@ -78,3 +80,5 @@ Material(g::Grid, medium::Homogeneous) = Material(g.backend, g.n, medium)
 function Material(d::Distributed, n::NTuple{N, Integer}, medium::Homogeneous) where {N}
     return Material(d.backend, n, medium)
 end
+
+Adapt.@adapt_structure Material

@@ -5,10 +5,6 @@
 include("backend.jl")
 using ElasticWaveFD, BenchmarkTools, Printf
 
-# used to get the right data type because ParallelStencil is not loaded here
-const backend_module = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :
-                       Base.get_extension(ElasticWaveFD, Symbol(:ElasticWaveFD, backend_name, :Ext))
-
 # helper to let GPU operations later work synchronously
 synchronize(::ThreadsCPU) = nothing
 if backend_name == "CUDA"
@@ -34,7 +30,7 @@ backend_copy!(b, B, A) = (copyto!(B, A); synchronize(b))
 Throughput [GB/s] of copying `n` Float64 on `backend` (one read and one write per element).
 """
 function memcopy_throughput(backend, n)
-    A = backend_module.Data.Array(rand(n))
+    A = adapt(backend, rand(n))
     B = similar(A)
     t = @belapsed backend_copy!($backend, $B, $A) seconds=1
     return 2 * n * sizeof(Float64) / t / 1e9 # [GB/s]
