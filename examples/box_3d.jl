@@ -126,7 +126,7 @@ function box_3d(; n = (128, 128, 128), l = (6.0, 6.0, 6.0), ttot = 9.0,
             rel(Un[j, :], Ue[j, :]))
     end
     save(results_path("box_3d.mp4"), anim)
-    save(results_path("box_3d.png"), fig)
+    save(results_path("box_3d.pdf"), fig)
     return (; err, err_free, trunc)
 end
 

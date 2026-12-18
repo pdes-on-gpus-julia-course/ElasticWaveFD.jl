@@ -135,7 +135,7 @@ function layer_3d(; n = (240, 240, 96), l = (15.0, 15.0, 6.0), ttot = 9.0, depth
         marker = :star5, markersize = 18)
     limits!(axp, -xin, xin, -xin, xin)
     Colorbar(fp[1, 2], hp)
-    save(results_path("layer_3d_pgv.png"), fp)
+    save(results_path("layer_3d_pgv.pdf"), fp)
 
     @printf("n = %s, nt = %d, Δt = %.3e\n", n, nt, Δt)
     @printf("energy left in the domain: E/E₀ = %.3e at t = %.1f\n", E / E0, ttot)

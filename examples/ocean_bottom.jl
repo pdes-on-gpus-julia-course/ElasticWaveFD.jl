@@ -84,7 +84,7 @@ function ocean_bottom(; n = (768, 480), l = (24.0, 15.0), ttot = 9.0, yi = 2.5,
     lines!(ax, xh, xh ./ seabed.vp .+ hs * cos(θc) / water.vp; label = "head wave")
     lines!(ax, offsets, offsets ./ c; label = @sprintf("Scholte, c = %.3f", c))
     axislegend(ax; position = :rt)
-    save(results_path("ocean_bottom_section.png"), fs)
+    save(results_path("ocean_bottom_section.pdf"), fs)
     @printf("n = %s, nt = %d, Scholte speed %.4f\n", n, nt, c)
     return (; receivers, offsets, tr)
 end
