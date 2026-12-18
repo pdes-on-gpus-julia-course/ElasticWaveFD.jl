@@ -36,8 +36,10 @@ me, = init_global_grid(n..., ntuple(_ -> 1, 3 - N)...; dimx = dims[1], dimy = di
     dimz = N == 3 ? dims[3] : 1, select_device = false, quiet = true)
 
 # every process gets the full traces, equal to the serial run up to round-off
-same_traces(r, r_ref) = all(k -> maximum(abs, r.U[k] - r_ref.U[k]) <
-                                 1e-12 * maximum(abs, r_ref.U[k]), 1:N)
+function same_traces(r, r_ref)
+    all(k -> maximum(abs, r.U[k] - r_ref.U[k]) <
+             1e-12 * maximum(abs, r_ref.U[k]), 1:N)
+end
 
 @testset "$(join(dims, "×")) processes, process $me ($backend_name)" begin
     @test (nx_g(), ny_g(), nz_g())[1:N] == ntuple(_ -> ng, N)
