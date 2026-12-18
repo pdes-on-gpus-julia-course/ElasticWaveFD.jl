@@ -83,7 +83,8 @@ Damping rate `η` of the absorbing layers at a point with the distances `dlo[k]`
 (cells) from the lower and upper wall of axis `k`: `Σₖ η0[k] p[k]²` with the depths `p[k]` into
 the layers along axis `k`. A free surface on top (the upper wall of the last axis) has no layer.
 """
-@inline function damping_rate(η0::NTuple{N, Float64}, nb, free_surface, dlo::NTuple{N, Float64},
+@inline function damping_rate(
+        η0::NTuple{N, Float64}, nb, free_surface, dlo::NTuple{N, Float64},
         dhi::NTuple{N, Float64}) where {N}
     nb == 0 && return 0.0
     p = ntuple(Val(N)) do k
@@ -100,7 +101,8 @@ end
 axes), in a local grid at the offset `o` in the global one of `ng` cells. Along axis `k` the face
 lies on the vertex `o[k] + i[k]`, along the others in the centre `o[j] + i[j]`.
 """
-@inline function face_damping(η0::NTuple{N, Float64}, nb, free_surface, k, i::NTuple{N, Int}, o,
+@inline function face_damping(
+        η0::NTuple{N, Float64}, nb, free_surface, k, i::NTuple{N, Int}, o,
         ng) where {N}
     g = i .+ o
     dlo = ntuple(j -> j == k ? g[j] - 1.0 : g[j] - 0.5, Val(N))

@@ -71,8 +71,8 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})`` (``+ 1/\Delta z^2`` in 3D
 ### Boundary conditions
 
 [`Boundaries`](@ref) chooses what happens at the walls of the domain; pass it to
-[`setup_point_pulse`](@ref) as `boundaries`. 3D has free-slip walls only (an `ArgumentError`
-otherwise); like 2D, it runs on one or several processes.
+[`setup_point_pulse`](@ref) as `boundaries`. All three work in 2D and 3D, on one or several
+processes. The top is the upper wall of the last axis (``y`` in 2D, ``z`` in 3D).
 
 - **Free slip** (default): nothing moves through a wall (``V_n = 0`` on the boundary faces) and
   there is no shear stress along it (``\tau_{xy} = 0`` on the boundary vertices). Waves are
@@ -82,7 +82,9 @@ otherwise); like 2D, it runs on one or several processes.
   on the top vertices. ``\sigma_{yy}`` lives half a cell below the wall, so it is mirrored with the
   opposite sign above the wall, which makes it zero on the wall, and the top faces move with
   ``\partial_t V_y = (-2\sigma_{yy}/\Delta y + \partial_x \tau_{xy})/\rho``. Rayleigh waves travel
-  along the surface, at ``c_R \approx 0.9194\, v_s`` in a Poisson solid.
+  along the surface, at ``c_R \approx 0.9194\, v_s`` in a Poisson solid. In 3D the same holds for
+  ``\sigma_{zz}`` and ``V_z`` on the top wall ``z = l_z/2``, where ``\tau_{xz}`` and ``\tau_{yz}``
+  vanish.
 - **Absorbing layers** (`absorbing = n`): in ``n`` cells along the walls (except a free surface),
   the velocity equation gets a damping term,
   ``\rho\, \partial_t \boldsymbol V = \nabla\cdot\boldsymbol\sigma - \rho\,\eta\,\boldsymbol V``,
