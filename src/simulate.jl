@@ -1,17 +1,18 @@
 """
-    step!(s::State, m::Material, g::Grid, Δt, ΔtV, boundary = FREE_SLIP)
+    step!(s::State, m::Material, g::Grid, Δt, ΔtV, boundary = free_slip(g))
 
 One time step in place: stresses from `U`, velocities advanced by `ΔtV`, displacements by `Δt`.
 The [`Grid`](@ref) `g` gives the cell size, the backend `s` lives on (a [`Distributed`](@ref) one
 also exchanges the velocity halos) and the position of the local grid in the global one.
-`boundary` are the [`BoundaryParameters`](@ref) (free surface, absorbing layers).
+`boundary` are the [`BoundaryParameters`](@ref) (free surface, absorbing layers). In 3D, only free
+slip is supported, else an `ArgumentError`.
 Here as a generic function such that backends can specialize for their array types.
 """
 function step! end
 
 """
     simulate(s::State, m::Material, g::Grid, receivers, Δt, nt; nout, callback,
-             boundary = FREE_SLIP)
+             boundary = free_slip(g))
 
 Advance `s` in place for `nt` steps of `Δt`, recording each [`Receiver`](@ref) in `receivers` at
 the start and after every step; every `nout` steps and after the last one, call
@@ -21,7 +22,7 @@ records zeros; the traces are summed over all processes at the end. `boundary` a
 """
 function simulate(
         s::State, m::Material, g::Grid, receivers, Δt, nt; nout, callback,
-        boundary::BoundaryParameters = FREE_SLIP)
+        boundary::BoundaryParameters = free_slip(g))
     foreach(r -> record!(r, s, 0), receivers)
     t = 0.0
     for it in 1:nt
@@ -36,6 +37,6 @@ function simulate(
             callback(it, t)
         end
     end
-    foreach(r -> combine_traces!(g.backend, r.Ux, r.Uy), receivers)
+    foreach(r -> combine_traces!(g.backend, r.U...), receivers)
     return
 end

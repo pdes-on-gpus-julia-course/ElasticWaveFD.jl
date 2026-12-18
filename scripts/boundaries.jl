@@ -9,7 +9,7 @@ nb = 24           # width of the absorbing layers
 ttot = 20.0
 t_snap = 6.0      # the P wave has reached the walls, the Rayleigh wave travels along the top
 nframes = 200     # about this many frames in the video
-pulse = PointPulse(; xs = 0.0, ys = 2.5)
+pulse = PointPulse(; xs = (0.0, 2.5))
 
 cases = (
     ("free slip", Boundaries()),
@@ -18,25 +18,24 @@ cases = (
 
 runs = map(cases) do (name, boundaries)
     s, m, p = setup_point_pulse(backend, nx; pulse, ttot, boundaries)
-    _dx, _dy = 1 / p.grid.dx, 1 / p.grid.dy
-    E0 = energy(s, m, _dx, _dy).E
+    E0 = energy(s, m, p.grid).E
     t, E = [0.0], [1.0]
     snap = Ref{Union{Nothing, Matrix{Float64}}}(nothing)
     # frames of Uy for the video, every nvis steps (a multiple of nout); Float32 to save memory
     nout = 5
     nvis = nout * max(1, p.nt ÷ (nout * nframes))
-    tf, frames = [0.0], [Array{Float32}(Array(s.Uy))]
+    tf, frames = [0.0], [Array{Float32}(Array(s.U[2]))]
     run_point_pulse(s,
         m,
         p;
         nout,
         callback = (it, ti) -> begin
             push!(t, ti)
-            push!(E, energy(s, m, _dx, _dy).E / E0)
-            isnothing(snap[]) && ti >= t_snap && (snap[] = Array(s.Uy))
+            push!(E, energy(s, m, p.grid).E / E0)
+            isnothing(snap[]) && ti >= t_snap && (snap[] = Array(s.U[2]))
             if it % nvis == 0 || it == p.nt
                 push!(tf, ti)
-                push!(frames, Array{Float32}(Array(s.Uy)))
+                push!(frames, Array{Float32}(Array(s.U[2])))
             end
         end)
     @printf("%-26s E/E₀ at t = %4.1f: %.2e\n", name, ttot, last(E))
@@ -50,9 +49,10 @@ Axis at the figure position `pos` for the run `r`, with the source, the inner ed
 absorbing layers (none along a free surface) and the free surface marked.
 """
 function boundary_axis(pos, r, title)
-    (; lx, ly, dx) = r.p.grid
+    (lx, ly) = r.p.grid.l
+    dx = r.p.grid.d[1]
     ax = Axis(pos; aspect = DataAspect(), title)
-    scatter!(ax, [pulse.xs], [pulse.ys]; color = :black, marker = :star5)
+    scatter!(ax, [pulse.xs]; color = :black, marker = :star5)
     if r.boundaries.absorbing > 0
         w = r.boundaries.absorbing * dx
         top = r.boundaries.free_surface ? ly / 2 : ly / 2 - w
@@ -88,7 +88,7 @@ Ua = 0.5 * maximum(abs, first(runs).snap)
 fig = Figure(size = (1200, 780))
 for (j, r) in enumerate(runs)
     ax = boundary_axis(fig[1, j], r, "$(r.name): Uy at t ≈ $t_snap")
-    (; xc, yv) = r.p.grid
+    xc, yv = r.p.grid.c[1], r.p.grid.v[2]
     hm = heatmap!(ax, xc, yv, r.snap; colormap = :vik, colorrange = (-Ua, Ua))
     translate!(hm, 0, 0, -1)    # below the markers
 end
@@ -101,7 +101,7 @@ k = Observable(1)
 fig = Figure(size = (1200, 780))
 for (j, r) in enumerate(runs)
     ax = boundary_axis(fig[1, j], r, r.name)
-    (; xc, yv) = r.p.grid
+    xc, yv = r.p.grid.c[1], r.p.grid.v[2]
     hm = heatmap!(ax, xc, yv, @lift(r.frames[$k]); colormap = :vik, colorrange = (-Ua, Ua))
     translate!(hm, 0, 0, -1)
 end

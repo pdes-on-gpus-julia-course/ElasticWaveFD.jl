@@ -6,7 +6,7 @@ CurrentModule = ElasticWaveFD
 
 ElasticWaveFD.jl supports:
 
-- simulating elastic waves in 2D on a staggered grid, with the material properties stored as arrays
+- simulating elastic waves in 2D and 3D on a staggered grid, with the material properties stored as arrays
   (so heterogeneous media only need a different initialisation),
 - running the same simulation on CPUs and GPUs,
 - verifying the solver against an exact solution and conservation laws,
@@ -34,7 +34,8 @@ with Hooke's law
 \end{aligned}
 ```
 
-The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
+In 3D, ``\boldsymbol U = (U_x, U_y, U_z)``, with ``\sigma_{zz}``, ``\tau_{xz}`` and ``\tau_{yz}``
+analogous. The P- and S-wave velocities are ``v_p = \sqrt{(K + 4G/3)/\rho}`` and ``v_s = \sqrt{G/\rho}``.
 By default, all boundaries are free slip: zero normal displacement and zero shear stress; a free
 surface and absorbing layers are optional (see [Boundary conditions](@ref)).
 
@@ -53,8 +54,12 @@ finite differences in seismology (see [References](@ref)).
 | ``\sigma_{xx}``, ``\sigma_{yy}``, ``K``, ``G`` | cell centres | ``n_x \times n_y`` |
 | ``\tau_{xy}`` | vertices | ``(n_x+1) \times (n_y+1)`` |
 
+In 3D, ``U_z``, ``V_z`` are on the z-faces, ``\sigma_{zz}`` in the cell centres, and the shear
+stresses on the edges: ``\tau_{xy}`` on the edges along z (``(n_x+1) \times (n_y+1) \times n_z``),
+``\tau_{xz}`` along y and ``\tau_{yz}`` along x.
+
 The density is averaged arithmetically onto the faces, the shear modulus harmonically onto the
-vertices ([`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
+vertices (edges in 3D, [`Material`](@ref)). Every difference is centred, so the scheme is second order in space.
 
 ### Time stepping
 
@@ -65,12 +70,13 @@ Each step is a symplectic (semi-implicit) Euler step, equivalent to leapfrog:
 3. displacements ``\boldsymbol U^{n+1} = \boldsymbol U^n + \Delta t\, \boldsymbol V^{n+1/2}``.
 
 The medium starts at rest, so the first velocity update is a half step. The time step is the CFL
-limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
+limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})`` (``+ 1/\Delta z^2`` in 3D), divided by 1.1.
 
 ### Boundary conditions
 
 [`Boundaries`](@ref) chooses what happens at the walls of the domain; pass it to
-[`setup_point_pulse`](@ref) as `boundaries`.
+[`setup_point_pulse`](@ref) as `boundaries`. 3D has free-slip walls only (an `ArgumentError`
+otherwise); like 2D, it runs on one or several processes.
 
 - **Free slip** (default): nothing moves through a wall (``V_n = 0`` on the boundary faces) and
   there is no shear stress along it (``\tau_{xy} = 0`` on the boundary vertices). Waves are
@@ -84,10 +90,14 @@ limit ``1 / (v_p \sqrt{1/\Delta x^2 + 1/\Delta y^2})``, divided by 1.1.
 - **Absorbing layers** (`absorbing = n`): in ``n`` cells along the walls (except a free surface),
   the velocity equation gets a damping term,
   ``\rho\, \partial_t \boldsymbol V = \nabla\cdot\boldsymbol\sigma - \rho\,\eta\,\boldsymbol V``,
-  with ``\eta = \eta_0 (d/n)^2`` growing with the depth ``d`` into the layer, so that the waves
-  enter with little reflection and are damped out inside. ``\eta_0`` is chosen such that a
-  wave has the amplitude `R` (default 3 %) left after crossing the layer to the wall and back
-  ([`boundary_parameters`](@ref)). The damping is
+  with ``\eta = \eta_{0x}\, p_x^2 + \eta_{0y}\, p_y^2``, where ``p_x = d_x/n`` and
+  ``p_y = d_y/n`` are the depths into the layers along the left/right and bottom/top walls
+  (0 at their inner edge, 1 at the wall). The damping grows gently, so that the waves enter with
+  little reflection and are damped out inside. A layer of ``n`` cells is ``n\Delta x`` thick along
+  x and ``n\Delta y`` along y, so each direction gets its own
+  ``\eta_{0x} = 3 v_p \ln(1/R) / (n\Delta x)`` and ``\eta_{0y} = 3 v_p \ln(1/R) / (n\Delta y)``,
+  such that a wave has the amplitude `R` (default 3 %) left after crossing any layer to the wall
+  and back, also for ``\Delta x \neq \Delta y`` ([`boundary_parameters`](@ref)). The damping is
   implicit, ``\boldsymbol V^{n+1/2} = (\boldsymbol V^{n-1/2} + \Delta t\, \nabla\cdot\boldsymbol\sigma/\rho)/(1 + \eta\Delta t)``,
   so it is stable for any ``\eta``.
 
@@ -101,12 +111,11 @@ each face, so they cost no memory traffic and work on several processes too.
 - `s`, a [`State`](@ref): the fields that change in time (displacements, velocities, stresses),
 - `m`, a [`Material`](@ref): the material properties on the staggered grid,
 - `p`, a named tuple of everything that stays on the CPU: the [`Receiver`](@ref) `p.receiver`
-  with the seismograms `p.receiver.Ux`, `p.receiver.Uy`, the exact ones `p.Uxe`, `p.Uye` at the
-  times `p.tr`, the [`Grid`](@ref) `p.grid` and the scalars.
+  with the seismograms `p.receiver.U[k]`, the exact ones `p.Ue[k]` at the times `p.tr`, the
+  [`Grid`](@ref) `p.grid` and the scalars.
 
 `s` and `m` live on the chosen backend. [`run_point_pulse`](@ref) runs the simulation to the end
-time and returns the relative L2 errors of the seismograms; a single time step is
-[`step!`](@ref).
+time and returns their relative L2 errors `L2_err[k]`; a single time step is [`step!`](@ref).
 
 ```julia
 s, m, p = setup_point_pulse(ThreadsCPU(), 256; ttot = 7.0)
@@ -123,7 +132,7 @@ err = run_point_pulse(s, m, p; nout = 10, callback = (it, t) -> nothing)
 
 Each backend compiles the same kernels with ParallelStencil. On a GPU, the fields stay on the
 device; only the receiver values are copied back to the CPU in each step. Copy fields for plotting
-with `Array(s.Ux)`.
+with `Array(s.U[1])`.
 
 ## Verification
 
@@ -136,7 +145,8 @@ halved, i.e. the solver is second order (`scripts/convergence.jl`). The same hol
 from different directions and for different source and receiver positions
 (`scripts/convergence_sources.jl`). Mirroring a source across a symmetry line through the receiver
 gives the same errors up to round-off, which checks that the solver treats both directions
-identically.
+identically. In 3D, the errors also decrease by a factor of about 4, with different cell sizes
+along the axes (`test/integration.jl`).
 
 ### Pure P and pure S sources
 

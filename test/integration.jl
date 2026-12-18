@@ -13,9 +13,8 @@ receiver seismograms).
 """
 function max_norms(nx; kw...)
     s, m, p = setup_point_pulse(backend, nx; kw...)
-    (; dx, dy) = p.grid
-    ndiv() = norm_L2(divergence(s.Ux, s.Uy, dx, dy), dx, dy)
-    ncur() = norm_L2(curl(s.Ux, s.Uy, dx, dy), dx, dy)
+    ndiv() = norm_L2(divergence(s.U, p.grid.d), p.grid.d)
+    ncur() = norm_L2(curl(s.U, p.grid.d), p.grid.d)
     md, mc = Ref(ndiv()), Ref(ncur())
     run_point_pulse(s, m, p; nout = 1,
         callback = (it, t) -> (md[] = max(md[], ndiv()); mc[] = max(mc[], ncur())))
@@ -28,21 +27,20 @@ end
         results = [run_point_pulse(backend, nx) for nx in (256, 512, 1024)]
 
         for (coarse, fine) in zip(results[1:(end - 1)], results[2:end])
-            @test 3.5 < coarse.L2_errx / fine.L2_errx < 4.5
-            @test 3.5 < coarse.L2_erry / fine.L2_erry < 4.5
+            @test 3.5 < coarse.L2_err[1] / fine.L2_err[1] < 4.5
+            @test 3.5 < coarse.L2_err[2] / fine.L2_err[2] < 4.5
         end
     end
     @testset "Convergence for several sources" begin
         # end time: 2 timesteps before the first boundary reflection reaches the receiver
-        t_end(src, rec) = ElasticWaveFD.first_reflection_time(src..., rec...) - 2.0
+        t_end(src, rec) = ElasticWaveFD.first_reflection_time(src, rec) - 2.0
         errors(nx, src, rec, ttot; pulse_kw...) = run_point_pulse(backend, nx;
-            pulse = PointPulse(; xs = src[1], ys = src[2], pulse_kw...), xr = rec[1], yr = rec[2],
-            ttot)
+            pulse = PointPulse(; xs = src, pulse_kw...), xr = rec, ttot)
         # 2nd order convergence is needed
         function test_convergence(src, rec, ttot)
             coarse, fine = errors(256, src, rec, ttot), errors(512, src, rec, ttot)
-            @test 3.5 < coarse.L2_errx / fine.L2_errx < 4.5
-            @test 3.5 < coarse.L2_erry / fine.L2_erry < 4.5
+            @test 3.5 < coarse.L2_err[1] / fine.L2_err[1] < 4.5
+            @test 3.5 < coarse.L2_err[2] / fine.L2_err[2] < 4.5
         end
 
         @testset "same receiver, sources from different directions" begin
@@ -62,8 +60,8 @@ end
             # mirror symmetry about y = 0, errors should agree to round-off
             below = errors(128, sources.below, rec, ttot)
             above = errors(128, (rec[1], offset), rec, ttot; Aψ = -0.15)
-            @test below.L2_errx ≈ above.L2_errx rtol = 1e-8
-            @test below.L2_erry ≈ above.L2_erry rtol = 1e-8
+            @test below.L2_err[1] ≈ above.L2_err[1] rtol = 1e-8
+            @test below.L2_err[2] ≈ above.L2_err[2] rtol = 1e-8
         end
 
         @testset "receiver per source" begin
@@ -81,9 +79,16 @@ end
             ttot = t_end(cases.horizontal...)
             h = errors(128, cases.horizontal..., ttot)
             v = errors(128, cases.vertical..., ttot)
-            @test h.L2_errx ≈ v.L2_erry rtol = 1e-8
-            @test h.L2_erry ≈ v.L2_errx rtol = 1e-8
+            @test h.L2_err[1] ≈ v.L2_err[2] rtol = 1e-8
+            @test h.L2_err[2] ≈ v.L2_err[1] rtol = 1e-8
         end
+    end
+    @testset "Convergence in 3D" begin
+        pulse = PointPulse(; xs = (-0.8, -0.3, 0.2), ε = 0.5, Aψ = (0.05, -0.1, 0.15))
+        errors(n) = run_point_pulse(backend, n;
+            l = (6.0, 6.0, 6.0), pulse, xr = (0.8, 0.3, -0.2), ttot = 3.6).L2_err
+        coarse, fine = errors((64, 56, 48)), errors((128, 112, 96))
+        @test all(3.5 .< coarse ./ fine .< 4.5)
     end
     @testset "Pure P source (Aψ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the divergence)
@@ -101,7 +106,7 @@ end
 
         # test the motion at the receiver
         p = last(results)[3]
-        @test maximum(abs, p.receiver.Uy) < 1e-12 * maximum(abs, p.receiver.Ux)
+        @test maximum(abs, p.receiver.U[2]) < 1e-12 * maximum(abs, p.receiver.U[1])
     end
     @testset "Pure S source (Aφ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the curl)
@@ -119,16 +124,15 @@ end
 
         # test the motion at the receiver
         p = last(results)[3]
-        @test maximum(abs, p.receiver.Ux) < 1e-12 * maximum(abs, p.receiver.Uy)
+        @test maximum(abs, p.receiver.U[1]) < 1e-12 * maximum(abs, p.receiver.U[2])
     end
     @testset "Energy conservation" begin
         # long run with many boundary reflections
         s, m, p = setup_point_pulse(backend, 128; ttot = 50.0)
-        _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
-        E0 = energy(s, m, _dx, _dy).E
+        E0 = energy(s, m, p.grid).E
         E = Float64[]
         run_point_pulse(s, m, p; nout = 1,
-            callback = (it, t) -> push!(E, energy(s, m, _dx, _dy).E))
+            callback = (it, t) -> push!(E, energy(s, m, p.grid).E))
         # test for oscillations (<= 15% of the initial energy)
         @test maximum(abs, E .- E0) < 0.15 * E0
         n = length(E) ÷ 10
@@ -138,11 +142,10 @@ end
     @testset "Boundaries" begin
         # initial energy and the energy after every step
         function energies(s, m, p)
-            _dx, _dy = 1.0 / p.grid.dx, 1.0 / p.grid.dy
-            E0 = energy(s, m, _dx, _dy).E
+            E0 = energy(s, m, p.grid).E
             E = Float64[]
             run_point_pulse(s, m, p; nout = 1,
-                callback = (it, t) -> push!(E, energy(s, m, _dx, _dy).E))
+                callback = (it, t) -> push!(E, energy(s, m, p.grid).E))
             return E0, E
         end
         @testset "free surface conserves the energy" begin
@@ -168,23 +171,23 @@ end
             # layers on the other walls, and receivers on the surface
             nx, ny, lx, ly, ttot = 512, 256, 16.0, 8.0, 12.0
             vp, vs = 1.0, 1 / sqrt(3)
-            g = Grid(backend, nx, ny; lx, ly)
+            g = Grid(backend, (nx, ny); l = (lx, ly))
             Δt, nt = ElasticWaveFD.stable_time_step_size(g, vp, ttot)
-            pulse = PointPulse(; xs = -5.0, ys = ly / 2 - 0.4)
-            s = State(backend, nx, ny)
+            pulse = PointPulse(; xs = (-5.0, ly / 2 - 0.4))
+            s = State(g)
             ElasticWaveFD.set_initial!(s, g, ElasticWaveFD.initial_displacement(pulse))
-            m = Material(backend, nx, ny, ElasticWaveFD.Homogeneous(; vp, vs))
+            m = Material(g, ElasticWaveFD.Homogeneous(; vp, vs))
             b = ElasticWaveFD.boundary_parameters(
                 Boundaries(; free_surface = true, absorbing = 40), g, vp)
             xr = [-3.0, -2.0, -1.0, 0.0, 1.0]
-            receivers = [Receiver(g, x, ly / 2, nt) for x in xr]
+            receivers = [Receiver(g, (x, ly / 2), nt) for x in xr]
             simulate(s, m, g, receivers, Δt, nt;
                 nout = nt, callback = (it, t) -> nothing, boundary = b)
             # the Rayleigh wave is the largest vertical motion on the surface after the S wave
             t = range(0, ttot; length = nt + 1)
             arrival = map(receivers) do r
-                late = t .> hypot(r.x - pulse.xs, ly / 2 - pulse.ys) / vs + 0.6
-                t[argmax(abs.(r.Uy) .* late)]
+                late = t .> hypot((r.x .- pulse.xs)...) / vs + 0.6
+                t[argmax(abs.(r.U[2]) .* late)]
             end
             # speed from the slope of the arrival times (least squares)
             x̄, t̄ = sum(xr) / length(xr), sum(arrival) / length(arrival)
@@ -195,15 +198,18 @@ end
         @testset "same absorption along x and y for Δx ≠ Δy" begin
             # 64 × 32 cells of the 8 × 8 domain: Δy = 2Δx, so the layers of 8 cells are twice
             # as thick along the bottom and top, and need half the damping rate for the same R
-            g = Grid(backend, 64, 32)
+            g = Grid(backend, (64, 32))
             b = ElasticWaveFD.boundary_parameters(Boundaries(; absorbing = 8), g, 1.0)
             # amplitude left after the way through the layer and back: exp(-η0 L / 3vp)
-            @test exp(-b.η0[1] * b.nb * g.dx / 3) ≈ 0.03
-            @test exp(-b.η0[2] * b.nb * g.dy / 3) ≈ 0.03
+            @test exp(-b.η0[1] * b.nb * g.d[1] / 3) ≈ 0.03
+            @test exp(-b.η0[2] * b.nb * g.d[2] / 3) ≈ 0.03
             @test b.η0[1] ≈ 2 * b.η0[2]
         end
         @test_throws ArgumentError Boundaries(; absorbing = -1)
         @test_throws ArgumentError Boundaries(; R = 0.0)
+        # 3D has free-slip walls only
+        g3 = Grid(backend, (16, 16, 16))
+        @test ElasticWaveFD.free_slip(g3).η0 == (0.0, 0.0, 0.0)
         @test_throws ArgumentError setup_point_pulse(
             backend, 32; boundaries = Boundaries(; absorbing = 16))
     end

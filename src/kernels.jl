@@ -1,7 +1,11 @@
 # Included into one module per backend after its `@init_parallel_stencil`, with `ElasticWaveFD`,
 # `State` and `Material` in scope: adds `step!` for fields stored as that backend's `Data.Array`.
+# The kernels take the fields as the tuples over the axes that `State` and `Material` store and
+# dispatch on their lengths.
 
-@parallel_indices (ix, iy) function stresses!(σxx, σyy, τxy, Ux, Uy, K, G, Gv, _dx, _dy)
+@parallel_indices (ix, iy) function stresses!(
+        σ::NTuple{2}, τ::NTuple{1}, U::NTuple{2}, K, G, Gv::NTuple{1}, _d)
+    (σxx, σyy), (τxy,), (Ux, Uy), (Gxy,), (_dx, _dy) = σ, τ, U, Gv, _d
     nx, ny = size(σxx)
     if ix <= nx && iy <= ny
         εxx = (Ux[ix + 1, iy] - Ux[ix, iy]) * _dx
@@ -12,7 +16,7 @@
         σyy[ix, iy] = λ * θ + 2 * G[ix, iy] * εyy
     end
     if ix < nx && iy < ny
-        τxy[ix + 1, iy + 1] = Gv[ix, iy] * (
+        τxy[ix + 1, iy + 1] = Gxy[ix, iy] * (
             (Ux[ix + 1, iy + 1] - Ux[ix + 1, iy]) * _dy +
             (Uy[ix + 1, iy + 1] - Uy[ix, iy + 1]) * _dx
         )
@@ -20,13 +24,52 @@
     return
 end
 
+@parallel_indices (ix, iy, iz) function stresses!(
+        σ::NTuple{3}, τ::NTuple{3}, U::NTuple{3}, K, G, Gv::NTuple{3}, _d)
+    (σxx, σyy, σzz), (τxy, τxz, τyz), (Ux, Uy, Uz) = σ, τ, U
+    (Gxy, Gxz, Gyz), (_dx, _dy, _dz) = Gv, _d
+    nx, ny, nz = size(σxx)
+    if ix <= nx && iy <= ny && iz <= nz
+        εxx = (Ux[ix + 1, iy, iz] - Ux[ix, iy, iz]) * _dx
+        εyy = (Uy[ix, iy + 1, iz] - Uy[ix, iy, iz]) * _dy
+        εzz = (Uz[ix, iy, iz + 1] - Uz[ix, iy, iz]) * _dz
+        θ = εxx + εyy + εzz
+        λ = K[ix, iy, iz] - 2 * G[ix, iy, iz] / 3
+        σxx[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εxx
+        σyy[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εyy
+        σzz[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εzz
+    end
+    # interior edges; τ stays zero on the walls
+    if ix < nx && iy < ny && iz <= nz
+        τxy[ix + 1, iy + 1, iz] = Gxy[ix, iy, iz] * (
+            (Ux[ix + 1, iy + 1, iz] - Ux[ix + 1, iy, iz]) * _dy +
+            (Uy[ix + 1, iy + 1, iz] - Uy[ix, iy + 1, iz]) * _dx
+        )
+    end
+    if ix < nx && iy <= ny && iz < nz
+        τxz[ix + 1, iy, iz + 1] = Gxz[ix, iy, iz] * (
+            (Ux[ix + 1, iy, iz + 1] - Ux[ix + 1, iy, iz]) * _dz +
+            (Uz[ix + 1, iy, iz + 1] - Uz[ix, iy, iz + 1]) * _dx
+        )
+    end
+    if ix <= nx && iy < ny && iz < nz
+        τyz[ix, iy + 1, iz + 1] = Gyz[ix, iy, iz] * (
+            (Uy[ix, iy + 1, iz + 1] - Uy[ix, iy + 1, iz]) * _dz +
+            (Uz[ix, iy + 1, iz + 1] - Uz[ix, iy, iz + 1]) * _dy
+        )
+    end
+    return
+end
+
 # interior x and y faces; in the absorbing layers, the velocities are damped with the rate η
 # (implicitly, V_new = (V + ΔtV a) / (1 + η ΔtV)). The global position of a face, for the layers
-# and the free surface, is the local index plus the offset (`ox`, `oy`) of the local grid in the 
-# global one of `nxg × nyg` cells.
+# and the free surface, is the local index plus the offset `o` of the local grid in the global
+# one of `ng` cells.
 @parallel_indices (ix, iy) function velocity!(
-        Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-        free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
+        V::NTuple{2}, σ::NTuple{2}, τ::NTuple{1}, _ρ::NTuple{2}, ΔtV, _d,
+        free_surface, nb, η0, o, ng)
+    (Vx, Vy), (σxx, σyy), (τxy,), (_ρx, _ρy), (_dx, _dy) = V, σ, τ, _ρ, _d
+    (η0x, η0y), (ox, oy), (nxg, nyg) = η0, o, ng
     nx, ny = size(σxx)
     if ix < nx
         gx, gy = ox + ix + 1, oy + iy
@@ -64,35 +107,62 @@ end
     return
 end
 
-function velocities!(
-        ::ElasticWaveFD.Backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b, g)
-    nx, ny = size(σxx)
-    (; free_surface, nb) = b
-    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, g.offset, g.nglobal
-    @parallel (1:nx, 1:ny) velocity!(Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-        free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
+@parallel_indices (ix, iy, iz) function velocity!(
+        V::NTuple{3}, σ::NTuple{3}, τ::NTuple{3}, _ρ::NTuple{3}, ΔtV, _d,
+        free_surface, nb, η0, o, ng)
+    (Vx, Vy, Vz), (σxx, σyy, σzz), (τxy, τxz, τyz) = V, σ, τ
+    (_ρx, _ρy, _ρz), (_dx, _dy, _dz) = _ρ, _d
+    nx, ny, nz = size(σxx)
+    # interior faces; the wall-normal velocities stay zero (free slip)
+    if ix < nx && iy <= ny && iz <= nz
+        Vx[ix + 1, iy, iz] += ΔtV *
+                              (
+                                  (σxx[ix + 1, iy, iz] - σxx[ix, iy, iz]) * _dx +
+                                  (τxy[ix + 1, iy + 1, iz] - τxy[ix + 1, iy, iz]) * _dy +
+                                  (τxz[ix + 1, iy, iz + 1] - τxz[ix + 1, iy, iz]) * _dz
+                              ) * _ρx[ix, iy, iz]
+    end
+    if ix <= nx && iy < ny && iz <= nz
+        Vy[ix, iy + 1, iz] += ΔtV *
+                              (
+                                  (σyy[ix, iy + 1, iz] - σyy[ix, iy, iz]) * _dy +
+                                  (τxy[ix + 1, iy + 1, iz] - τxy[ix, iy + 1, iz]) * _dx +
+                                  (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy + 1, iz]) * _dz
+                              ) * _ρy[ix, iy, iz]
+    end
+    if ix <= nx && iy <= ny && iz < nz
+        Vz[ix, iy, iz + 1] += ΔtV *
+                              (
+                                  (σzz[ix, iy, iz + 1] - σzz[ix, iy, iz]) * _dz +
+                                  (τxz[ix + 1, iy, iz + 1] - τxz[ix, iy, iz + 1]) * _dx +
+                                  (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy, iz + 1]) * _dy
+                              ) * _ρz[ix, iy, iz]
+    end
+    return
+end
+
+function velocities!(g::ElasticWaveFD.Grid, V, σ, τ, _ρ, ΔtV, _d, b)
+    @parallel map(n -> 1:n, g.n) velocity!(
+        V, σ, τ, _ρ, ΔtV, _d, b.free_surface, b.nb, b.η0, g.offset, g.nglobal)
     return
 end
 
 function velocities!(
-        backend::ElasticWaveFD.Distributed, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV,
-        _dx, _dy, b, g)
-    boundary_width = backend.hide_communication
+        g::ElasticWaveFD.Grid{N, <:ElasticWaveFD.Distributed}, V, σ, τ, _ρ, ΔtV, _d, b
+) where {N}
+    boundary_width = ElasticWaveFD.boundary_width(g.backend, N)
     # Interior update followed by halo exchange, i.e., no communication hiding
     if isnothing(boundary_width)
-        velocities!(backend.backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b, g)
-        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+        # The interior update from the non-distributed method above
+        @invoke velocities!(g::ElasticWaveFD.Grid, V, σ, τ, _ρ, ΔtV, _d, b)
+        ElasticWaveFD.exchange_halo!(g.backend, V...)
         return
     end
     # Overlap the interior update with the halo exchange, i.e., communication hiding
-    nx, ny = size(σxx)
-    (; free_surface, nb) = b
-    (η0x, η0y), (ox, oy), (nxg, nyg) = b.η0, g.offset, g.nglobal
     @hide_communication boundary_width begin
-        @parallel (1:nx, 1:ny, 1:1) velocity!(
-            Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy,
-            free_surface, nb, η0x, η0y, ox, oy, nxg, nyg)
-        ElasticWaveFD.exchange_halo!(backend, Vx, Vy)
+        @parallel (map(n -> 1:n, g.n)..., ntuple(_ -> 1:1, 3 - N)...) velocity!(
+            V, σ, τ, _ρ, ΔtV, _d, b.free_surface, b.nb, b.η0, g.offset, g.nglobal)
+        ElasticWaveFD.exchange_halo!(g.backend, V...)
     end
     return
 end
@@ -102,16 +172,22 @@ end
     return
 end
 
-function ElasticWaveFD.step!(s::State{<:Data.Array}, m::Material{<:Data.Array},
-        g::ElasticWaveFD.Grid, Δt, ΔtV,
-        b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP)
-    (; Ux, Uy, Vx, Vy, σxx, σyy, τxy) = s
-    (; K, G, _ρx, _ρy, Gv) = m
-    _dx, _dy = 1 / g.dx, 1 / g.dy
-    nx, ny = size(σxx)
-    @parallel (1:nx, 1:ny) stresses!(σxx, σyy, τxy, Ux, Uy, K, G, Gv, _dx, _dy)
-    velocities!(g.backend, Vx, Vy, σxx, σyy, τxy, _ρx, _ρy, ΔtV, _dx, _dy, b, g)
-    @parallel (1:(nx + 1), 1:ny) displacement!(Ux, Vx, Δt)
-    @parallel (1:nx, 1:(ny + 1)) displacement!(Uy, Vy, Δt)
+@parallel_indices (ix, iy, iz) function displacement!(
+        U::Data.Array{3}, V::Data.Array{3}, Δt)
+    U[ix, iy, iz] += Δt * V[ix, iy, iz]
+    return
+end
+
+function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
+        m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
+        b::ElasticWaveFD.BoundaryParameters{N} = ElasticWaveFD.free_slip(g)) where {N}
+    N == 3 && (b.free_surface || b.nb > 0) &&
+        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
+    _d = 1 ./ g.d
+    @parallel map(n -> 1:n, g.n) stresses!(s.σ, s.τ, s.U, m.K, m.G, m.Gv, _d)
+    velocities!(g, s.V, s.σ, s.τ, m._ρ, ΔtV, _d, b)
+    for (Uk, Vk) in zip(s.U, s.V)
+        @parallel displacement!(Uk, Vk, Δt)
+    end
     return
 end
