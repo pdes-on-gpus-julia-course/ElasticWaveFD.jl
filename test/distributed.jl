@@ -31,7 +31,7 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
 @testset "$(dimx)×$(dimy) processes, process $me ($backend_name)" begin
     @test (nx_g(), ny_g()) == (nxg, nxg)
     # with and without the exchange hidden behind the interior update
-    @testset "hide_communication = $widths" for widths in ((16, 3), nothing)
+    @testset "hide_communication = $widths" for widths in (true, (6, 7), false)
         dist = Distributed(backend; hide_communication = widths)
         s, m, p = setup_point_pulse(dist, (nx, ny))
         err = run_point_pulse(s, m, p)
@@ -42,8 +42,8 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
         @test err.L2_err[1] ≈ ref.err.L2_err[1] rtol = 1e-10
         @test err.L2_err[2] ≈ ref.err.L2_err[2] rtol = 1e-10
     end
-    @testset "free surface and absorbing layers, hide_communication = $widths" for widths in ((
-        16, 3), nothing)
+    @testset "free surface and absorbing layers, hide_communication = $widths" for widths in (
+        true, false)
         s, m, p = setup_point_pulse(
             Distributed(backend; hide_communication = widths), (nx, ny); boundaries)
         run_point_pulse(s, m, p)
@@ -53,6 +53,11 @@ me, = init_global_grid(nx, ny, 1; dimx, dimy, select_device = false, quiet = tru
               1e-12 * maximum(abs, ref_bc.U[2])
     end
     @test_throws ArgumentError Distributed(backend; hide_communication = (16, 2))
+    # mismatched number of widths and axes
+    let (s, m, p) = setup_point_pulse(
+            Distributed(backend; hide_communication = (16, 3, 3)), (nx, ny))
+        @test_throws ArgumentError step!(s, m, p.grid, p.Δt, p.Δt)
+    end
     # while a global grid is active, the plain backend instead of `Distributed(backend)` is
     # rejected as it would treat local cells as the whole domain
     @test_throws ArgumentError setup_point_pulse(backend, (nx, ny))

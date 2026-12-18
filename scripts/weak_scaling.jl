@@ -42,11 +42,11 @@ if me == 0
     mkpath(results_dir)
     isfile(file) || write(file, "backend,nprocs,nx,hide_communication,t_it,t_min,T_eff\n")
 end
-for widths in ((8, 3), (16, 3), (32, 3), nothing)
+for widths in ((8, 3), (16, 3), (32, 3), false)
     t_it, t_min = time_per_step(Distributed(backend; hide_communication = widths), nx, nt,
         nwarm, comm)
     if me == 0
-        mode = isnothing(widths) ? "off" : string(widths)
+        mode = (widths === false) ? "off" : string(widths)
         @printf("%-20s %12.3f %12.3f %14.2f\n", mode, 1e3 * t_it, 1e3 * t_min, A_eff / t_it)
         row = (backend_name, nprocs, nx, "\"$mode\"", t_it, t_min, A_eff / t_it)
         open(io -> println(io, join(row, ",")), file, "a")

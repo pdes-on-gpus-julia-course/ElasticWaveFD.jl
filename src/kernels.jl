@@ -147,8 +147,9 @@ function velocities!(g::ElasticWaveFD.Grid, V, σ, τ, _ρ, ΔtV, _d, b)
 end
 
 function velocities!(
-        g::ElasticWaveFD.Grid{<:Any, <:ElasticWaveFD.Distributed}, V, σ, τ, _ρ, ΔtV, _d, b)
-    boundary_width = g.backend.hide_communication
+        g::ElasticWaveFD.Grid{N, <:ElasticWaveFD.Distributed}, V, σ, τ, _ρ, ΔtV, _d, b
+) where {N}
+    boundary_width = ElasticWaveFD.boundary_width(g.backend, N)
     # Interior update followed by halo exchange, i.e., no communication hiding
     if isnothing(boundary_width)
         # The interior update from the non-distributed method above
