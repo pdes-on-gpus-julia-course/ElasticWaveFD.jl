@@ -35,23 +35,23 @@ So even at the full memory bandwidth, ``T_\text{eff}/T_\text{peak}`` is at most
 
 ## One device
 
-On one NVIDIA GH200 of Daint (``T_\text{peak} = 3.43`` TB/s), `scripts/performance.jl`:
+On one NVIDIA GH200 of Daint (``T_\text{peak} = 3.35`` TB/s), `scripts/performance.jl`:
 
 | Grid | ``t_\text{it}`` [ms] | ``T_\text{eff}`` [GB/s] | ``T_\text{eff}/T_\text{peak}`` |
 |---|---|---|---|
-| ``256^2``  | 0.049 | 138  | 0.04 |
-| ``512^2``  | 0.054 | 508  | 0.15 |
-| ``1024^2`` | 0.103 | 1057 | 0.31 |
-| ``2048^2`` | 0.272 | 1603 | 0.47 |
-| ``8194^2`` | 3.757 | 1859 | **0.54** |
+| ``256^2``  | 0.042 | 162  | 0.05 |
+| ``512^2``  | 0.048 | 571  | 0.17 |
+| ``1024^2`` | 0.095 | 1154 | 0.34 |
+| ``2048^2`` | 0.259 | 1683 | 0.50 |
+| ``8194^2`` | 3.739 | 1868 | **0.56** |
 
 The last row is from the weak-scaling script on one GPU. Small grids do not give the GPU enough
 work to hide the latency of its memory; from about ``2048^2`` on, it runs at a constant fraction
-of its bandwidth. ``0.54`` of the bound ``0.57`` means that the GPU moves the data that the kernels
-actually read and write at about 95 % of its bandwidth.
+of its bandwidth. ``0.56`` of the bound ``0.57`` means that the GPU moves the data that the kernels
+actually read and write at about 98 % of its bandwidth.
 
 Two optimisations of the kernels brought ``T_\text{eff}/T_\text{peak}`` from 0.45 to 0.54 at
-``8194^2``: the volumetric strain ``\theta = \nabla\cdot\boldsymbol U`` is no longer stored but
+``8194^2`` (measured on 7 December 2026, with ``T_\text{peak} = 3.43`` TB/s): the volumetric strain ``\theta = \nabla\cdot\boldsymbol U`` is no longer stored but
 computed where it is needed, and the normal and shear stresses are computed in one kernel, which
 reads ``U_x`` and ``U_y`` once instead of twice.
 
@@ -78,18 +78,19 @@ the time per step stays the same. The parallel efficiency is
 | GPUs | Nodes | with hiding, (16, 3) | without hiding |
 |---|---|---|---|
 | 1  | 1 | 100.0 % | 100.0 % |
-| 2  | 1 | 99.3 %  | 95.9 % |
-| 4  | 1 | 98.9 %  | 94.0 % |
-| 8  | 2 | 98.8 %  | 91.5 % |
-| 16 | 4 | 98.8 %  | 91.5 % |
+| 2  | 1 | 98.6 %  | 96.0 % |
+| 4  | 1 | 98.5 %  | 94.5 % |
+| 8  | 2 | 98.3 %  | 93.3 % |
+| 16 | 4 | 98.1 %  | 92.5 % |
 
 **Hiding the communication.** The halo exchange only needs the velocities near the boundaries of
 the local grid. With `hide_communication` (the default of [`Distributed`](@ref)), the velocity
 update first computes boundary strips of 16 cells in ``x`` and 3 in ``y``, then exchanges the
-halos while the interior is computed in a second GPU stream. The communication, about 0.35 ms per
-step, then runs behind about 3.5 ms of computation and is almost completely hidden: the
-efficiency stays at 98.8 % up to 16 GPUs on 4 nodes, against 91.5 % without hiding. The widths
-of the strips, ``(8, 3)``, ``(16, 3)`` or ``(32, 3)``, make no difference. Together, the 16 GPUs
+halos while the interior is computed in a second GPU stream. The communication, about 0.3 ms per
+step on 16 GPUs, then runs behind about 3.7 ms of computation and is almost completely hidden:
+the efficiency stays at 98.1 % up to 16 GPUs on 4 nodes, against 92.5 % without hiding. The
+widths of the strips, ``(8, 3)``, ``(16, 3)`` or ``(32, 3)``, make no difference (98.0 to
+98.6 % on 16 GPUs). Together, the 16 GPUs
 reach ``N \cdot T_\text{eff} \approx 29`` TB/s.
 
 ## Reproducing the measurements
@@ -107,11 +108,4 @@ done
 
 `scripts/weak_scaling.jl` times 200 steps after 10 warm-up steps on every process, takes the time
 of the slowest process (all processes wait for it in the next halo exchange) and appends it to
-`results/weak_scaling.csv`, once for each strip width and once without hiding. The table and the
-figure above take the faster of two runs of each configuration.
-
-!!! note "Measured before the boundary conditions"
-    The measurements were made on 7 December 2026, before the free surface and the absorbing
-    layers were added (see [Boundary conditions](@ref)). Since then, the velocity kernel also
-    evaluates the damping rate of the absorbing layers, which costs a few arithmetic operations
-    but no memory traffic. Run the scripts again for numbers of the current version.
+`results/weak_scaling.csv`, once for each strip width and once without hiding.

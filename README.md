@@ -69,6 +69,7 @@ has a BibTeX entry.
 
 # Declaration of LLM use
 
-Large language models were used during the development of this package. In particular, Claude (Anthropic) assisted with
-generating plotting scripts, parts of the CI pipeline, and the documentation setup. It was also used to answer questions
-about Julia syntax, troubleshoot syntax errors and help resolve Julia-related issues, particularly when working on Daint.
+Large language models were used during the development of this package. In particular, Claude (Anthropic) assisted as a tutor
+when writing the source code to answer questions about Julia syntax, troubleshoot syntax errors and help resolve Julia-related issues,
+particularly when working on Daint. It was also used to generate parts of (plotting) scripts, parts of the CI pipeline, and the
+documentation setup
