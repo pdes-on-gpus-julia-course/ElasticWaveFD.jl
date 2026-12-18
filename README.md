@@ -3,8 +3,9 @@
   <img src="docs/src/assets/logo.svg" alt="ElasticWaveFD.jl logo" width="180">
 </p>
 
-[![Docs](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![CI](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml/badge.svg?branch=main)](https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl/actions/workflows/CI.yml?query=branch%3Amain)
+[![Docs: stable](https://img.shields.io/badge/docs-stable-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/)
+[![Docs: dev](https://img.shields.io/badge/docs-dev-blue.svg)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/)
 [![Code Style: SciML](https://img.shields.io/static/v1?label=code%20style&message=SciML&color=9558b2&labelColor=389826)](https://github.com/SciML/SciMLStyle)
 [![Aqua QA](https://raw.githubusercontent.com/JuliaTesting/Aqua.jl/master/badge.svg)](https://github.com/JuliaTesting/Aqua.jl)
 
@@ -26,17 +27,17 @@ For the GPU backends, also add `CUDA` (NVIDIA) or `AMDGPU` (AMD).
 
 ## Documentation
 
-- The [Manual](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/manual/) explains
+- The [Manual](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/manual/) explains
   the model, the numerics, the backends and the verification.
-- The [Examples](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/examples/)
+- The [Examples](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/examples/)
   walk through the demos in [`examples/`](examples).
-- [Running on Daint (CSCS)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/daint/)
+- [Running on Daint (CSCS)](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/daint/)
   shows how to run on the GH200 nodes of Daint.
-- [Performance and scaling](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/performance/)
+- [Performance and scaling](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/performance/)
   shows the memory throughput on one GPU and the weak scaling on up to 16 GPUs.
-- The [API reference](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/reference/)
+- The [API reference](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/reference/)
   lists all functions and types.
-- [References](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/references/)
+- [References](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/references/)
   lists the literature and the course the package is based on.
 - The verification and performance scripts are in [`scripts/`](scripts).
 
@@ -66,7 +67,7 @@ err = run_point_pulse(s, m, p)
 
 If you use ElasticWaveFD.jl in your work, please cite it. GitHub generates APA and BibTeX entries
 from [`CITATION.cff`](CITATION.cff) ("Cite this repository"); the
-[documentation](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/dev/references/) also
+[documentation](https://pdes-on-gpus-julia-course.github.io/ElasticWaveFD.jl/stable/references/) also
 has a BibTeX entry.
 
 # Declaration of LLM use

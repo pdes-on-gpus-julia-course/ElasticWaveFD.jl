@@ -10,9 +10,9 @@ repository page). In BibTeX:
 ```bibtex
 @software{ElasticWaveFD,
   author  = {Obrist, Philipp and Stalder, Daniel},
-  title   = {{ElasticWaveFD.jl}: 2D elastic wave propagation with finite differences on CPUs and GPUs},
+  title   = {{ElasticWaveFD.jl}: 2D and 3D elastic wave propagation with finite differences on CPUs and GPUs},
   year    = {2026},
-  version = {0.0.1},
+  version = {1.0.0},
   url     = {https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl},
   note    = {Final project of the course Solving partial differential equations in parallel
              on GPUs (101-0250-01L), ETH Zurich}
@@ -21,8 +21,8 @@ repository page). In BibTeX:
 
 or as text:
 
-> Obrist, P., & Stalder, D. (2026). *ElasticWaveFD.jl: 2D elastic wave propagation with finite
-> differences on CPUs and GPUs* (Version 0.0.1) [Computer software].
+> Obrist, P., & Stalder, D. (2026). *ElasticWaveFD.jl: 2D and 3D elastic wave propagation with finite
+> differences on CPUs and GPUs* (Version 1.0.0) [Computer software].
 > <https://github.com/pdes-on-gpus-julia-course/ElasticWaveFD.jl>
 
 Please cite the version you used.
