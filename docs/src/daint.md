@@ -48,9 +48,11 @@ cd ElasticWaveFD.jl
 export MPICH_GPU_SUPPORT_ENABLED=1   # CUDA-aware MPI
 export IGG_CUDAAWARE_MPI=1           # ImplicitGlobalGrid passes GPU arrays directly to MPI
 export BACKEND=CUDA
-# distributed test on 2 × 1 and 2 × 2 processes
+# distributed test on 2 × 1 and 2 × 2 (2D), 2 × 1 × 2 and 2 × 2 × 2 processes (3D)
 srun -N 1 -n 2 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 1
 srun -N 1 -n 4 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 2
+srun -N 1 -n 4 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 1 2
+srun -N 2 -n 8 --uenv julia/26.3:v1 --view=juliaup julia --project=test test/distributed.jl 2 2 2
 # weak scaling on 1, 2, 4, 8 and 16 GPUs, 4 per node
 for n in 1 2 4 8 16; do
     srun -N $(((n + 3) / 4)) -n $n --uenv julia/26.3:v1 --view=juliaup \
