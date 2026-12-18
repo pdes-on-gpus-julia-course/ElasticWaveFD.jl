@@ -1,6 +1,6 @@
 # ElasticWaveFD.jl
 
-ElasticWaveFD.jl simulates **elastic wave propagation in 2D** (P-SV) with finite differences on a
+ElasticWaveFD.jl simulates **elastic wave propagation in 2D** (P-SV) **and 3D** with finite differences on a
 staggered grid. The same code runs on **CPUs** (multithreaded) and on **GPUs** (NVIDIA via CUDA,
 AMD via AMDGPU), written once with [ParallelStencil.jl](https://github.com/omlins/ParallelStencil.jl).
 It is verified against the closed-form solution of a point pulse, and against the conservation

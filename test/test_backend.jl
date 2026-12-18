@@ -51,17 +51,17 @@ end
     @test all(only.(r.U) .≈ U0(xr...))
 end
 
-@testset "step! on the backend matches the CPU" begin
+pulse3D = PointPulse(; xs = (0.0, 0.0, 0.0), Aψ = (0.0, 0.1, 0.1))
+@testset "step! on the backend matches the CPU in $(length(n))D" for (n, kw) in (
+    ((64, 64), (;)), ((24, 20, 16), (; pulse = pulse3D, xr = (1.5, 0.0, 0.0))))
     # the backend module that `backend` dispatches to
     mod = backend_name == "Threads" ? ElasticWaveFD.ThreadsBackend :
           Base.get_extension(ElasticWaveFD, Symbol(:ElasticWaveFD, backend_name, :Ext))
 
-    N = 64
-    s_cpu, m_cpu, p_cpu = setup_point_pulse(ThreadsCPU(), N)
-    s, m, p = setup_point_pulse(backend, N)
+    s_cpu, m_cpu, p_cpu = setup_point_pulse(ThreadsCPU(), n; kw...)
+    s, m, p = setup_point_pulse(backend, n; kw...)
     @test s.U[1] isa mod.Data.Array && m.K isa mod.Data.Array
     ElasticWaveFD.step!(s_cpu, m_cpu, p_cpu.grid, p_cpu.Δt, p_cpu.Δt / 2)
     ElasticWaveFD.step!(s, m, p.grid, p.Δt, p.Δt / 2)
-    @test Array(s.U[1]) ≈ s_cpu.U[1]
-    @test Array(s.U[2]) ≈ s_cpu.U[2]
+    @test all(k -> Array(s.U[k]) ≈ s_cpu.U[k], eachindex(n))
 end

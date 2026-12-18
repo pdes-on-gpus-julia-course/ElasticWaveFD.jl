@@ -83,6 +83,13 @@ end
             @test h.L2_err[2] ≈ v.L2_err[1] rtol = 1e-8
         end
     end
+    @testset "Convergence in 3D" begin
+        pulse = PointPulse(; xs = (-0.8, -0.3, 0.2), ε = 0.5, Aψ = (0.05, -0.1, 0.15))
+        errors(n) = run_point_pulse(backend, n;
+            l = (6.0, 6.0, 6.0), pulse, xr = (0.8, 0.3, -0.2), ttot = 3.6).L2_err
+        coarse, fine = errors((64, 56, 48)), errors((128, 112, 96))
+        @test all(3.5 .< coarse ./ fine .< 4.5)
+    end
     @testset "Pure P source (Aψ = 0)" begin
         # ∇×U stays zero to discretisation error (= small deviation compared to the divergence)
         pulse = PointPulse(; Aψ = 0.0)
@@ -200,6 +207,9 @@ end
         end
         @test_throws ArgumentError Boundaries(; absorbing = -1)
         @test_throws ArgumentError Boundaries(; R = 0.0)
+        # 3D has free-slip walls only
+        g3 = Grid(backend, (16, 16, 16))
+        @test ElasticWaveFD.free_slip(g3).η0 == (0.0, 0.0, 0.0)
         @test_throws ArgumentError setup_point_pulse(
             backend, 32; boundaries = Boundaries(; absorbing = 16))
     end

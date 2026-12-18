@@ -24,6 +24,43 @@
     return
 end
 
+@parallel_indices (ix, iy, iz) function stresses!(
+        σ::NTuple{3}, τ::NTuple{3}, U::NTuple{3}, K, G, Gv::NTuple{3}, _d)
+    (σxx, σyy, σzz), (τxy, τxz, τyz), (Ux, Uy, Uz) = σ, τ, U
+    (Gxy, Gxz, Gyz), (_dx, _dy, _dz) = Gv, _d
+    nx, ny, nz = size(σxx)
+    if ix <= nx && iy <= ny && iz <= nz
+        εxx = (Ux[ix + 1, iy, iz] - Ux[ix, iy, iz]) * _dx
+        εyy = (Uy[ix, iy + 1, iz] - Uy[ix, iy, iz]) * _dy
+        εzz = (Uz[ix, iy, iz + 1] - Uz[ix, iy, iz]) * _dz
+        θ = εxx + εyy + εzz
+        λ = K[ix, iy, iz] - 2 * G[ix, iy, iz] / 3
+        σxx[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εxx
+        σyy[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εyy
+        σzz[ix, iy, iz] = λ * θ + 2 * G[ix, iy, iz] * εzz
+    end
+    # interior edges; τ stays zero on the walls
+    if ix < nx && iy < ny && iz <= nz
+        τxy[ix + 1, iy + 1, iz] = Gxy[ix, iy, iz] * (
+            (Ux[ix + 1, iy + 1, iz] - Ux[ix + 1, iy, iz]) * _dy +
+            (Uy[ix + 1, iy + 1, iz] - Uy[ix, iy + 1, iz]) * _dx
+        )
+    end
+    if ix < nx && iy <= ny && iz < nz
+        τxz[ix + 1, iy, iz + 1] = Gxz[ix, iy, iz] * (
+            (Ux[ix + 1, iy, iz + 1] - Ux[ix + 1, iy, iz]) * _dz +
+            (Uz[ix + 1, iy, iz + 1] - Uz[ix, iy, iz + 1]) * _dx
+        )
+    end
+    if ix <= nx && iy < ny && iz < nz
+        τyz[ix, iy + 1, iz + 1] = Gyz[ix, iy, iz] * (
+            (Uy[ix, iy + 1, iz + 1] - Uy[ix, iy + 1, iz]) * _dz +
+            (Uz[ix, iy + 1, iz + 1] - Uz[ix, iy, iz + 1]) * _dy
+        )
+    end
+    return
+end
+
 # interior x and y faces; in the absorbing layers, the velocities are damped with the rate η
 # (implicitly, V_new = (V + ΔtV a) / (1 + η ΔtV)). The global position of a face, for the layers
 # and the free surface, is the local index plus the offset `o` of the local grid in the global
@@ -70,6 +107,40 @@ end
     return
 end
 
+@parallel_indices (ix, iy, iz) function velocity!(
+        V::NTuple{3}, σ::NTuple{3}, τ::NTuple{3}, _ρ::NTuple{3}, ΔtV, _d,
+        free_surface, nb, η0, o, ng)
+    (Vx, Vy, Vz), (σxx, σyy, σzz), (τxy, τxz, τyz) = V, σ, τ
+    (_ρx, _ρy, _ρz), (_dx, _dy, _dz) = _ρ, _d
+    nx, ny, nz = size(σxx)
+    # interior faces; the wall-normal velocities stay zero (free slip)
+    if ix < nx && iy <= ny && iz <= nz
+        Vx[ix + 1, iy, iz] += ΔtV *
+                              (
+                                  (σxx[ix + 1, iy, iz] - σxx[ix, iy, iz]) * _dx +
+                                  (τxy[ix + 1, iy + 1, iz] - τxy[ix + 1, iy, iz]) * _dy +
+                                  (τxz[ix + 1, iy, iz + 1] - τxz[ix + 1, iy, iz]) * _dz
+                              ) * _ρx[ix, iy, iz]
+    end
+    if ix <= nx && iy < ny && iz <= nz
+        Vy[ix, iy + 1, iz] += ΔtV *
+                              (
+                                  (σyy[ix, iy + 1, iz] - σyy[ix, iy, iz]) * _dy +
+                                  (τxy[ix + 1, iy + 1, iz] - τxy[ix, iy + 1, iz]) * _dx +
+                                  (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy + 1, iz]) * _dz
+                              ) * _ρy[ix, iy, iz]
+    end
+    if ix <= nx && iy <= ny && iz < nz
+        Vz[ix, iy, iz + 1] += ΔtV *
+                              (
+                                  (σzz[ix, iy, iz + 1] - σzz[ix, iy, iz]) * _dz +
+                                  (τxz[ix + 1, iy, iz + 1] - τxz[ix, iy, iz + 1]) * _dx +
+                                  (τyz[ix, iy + 1, iz + 1] - τyz[ix, iy, iz + 1]) * _dy
+                              ) * _ρz[ix, iy, iz]
+    end
+    return
+end
+
 function velocities!(g::ElasticWaveFD.Grid, V, σ, τ, _ρ, ΔtV, _d, b)
     @parallel map(n -> 1:n, g.n) velocity!(
         V, σ, τ, _ρ, ΔtV, _d, b.free_surface, b.nb, b.η0, g.offset, g.nglobal)
@@ -77,8 +148,9 @@ function velocities!(g::ElasticWaveFD.Grid, V, σ, τ, _ρ, ΔtV, _d, b)
 end
 
 function velocities!(
-        g::ElasticWaveFD.Grid{<:Any, <:ElasticWaveFD.Distributed}, V, σ, τ, _ρ, ΔtV, _d, b)
-    boundary_width = g.backend.hide_communication
+        g::ElasticWaveFD.Grid{N, <:ElasticWaveFD.Distributed}, V, σ, τ, _ρ, ΔtV, _d, b
+) where {N}
+    boundary_width = ElasticWaveFD.boundary_width(g.backend, N)
     # Interior update followed by halo exchange, i.e., no communication hiding
     if isnothing(boundary_width)
         # The interior update from the non-distributed method above
@@ -88,7 +160,7 @@ function velocities!(
     end
     # Overlap the interior update with the halo exchange, i.e., communication hiding
     @hide_communication boundary_width begin
-        @parallel (map(n -> 1:n, g.n)..., 1:1) velocity!(
+        @parallel (map(n -> 1:n, g.n)..., ntuple(_ -> 1:1, 3 - N)...) velocity!(
             V, σ, τ, _ρ, ΔtV, _d, b.free_surface, b.nb, b.η0, g.offset, g.nglobal)
         ElasticWaveFD.exchange_halo!(g.backend, V...)
     end
@@ -100,9 +172,17 @@ end
     return
 end
 
+@parallel_indices (ix, iy, iz) function displacement!(
+        U::Data.Array{3}, V::Data.Array{3}, Δt)
+    U[ix, iy, iz] += Δt * V[ix, iy, iz]
+    return
+end
+
 function ElasticWaveFD.step!(s::State{N, <:Any, <:Data.Array},
         m::Material{N, <:Any, <:Data.Array}, g::ElasticWaveFD.Grid{N}, Δt, ΔtV,
-        b::ElasticWaveFD.BoundaryParameters = ElasticWaveFD.FREE_SLIP) where {N}
+        b::ElasticWaveFD.BoundaryParameters{N} = ElasticWaveFD.free_slip(g)) where {N}
+    N == 3 && (b.free_surface || b.nb > 0) &&
+        throw(ArgumentError("3D has free-slip walls only: no free surface, no absorbing layers"))
     _d = 1 ./ g.d
     @parallel map(n -> 1:n, g.n) stresses!(s.σ, s.τ, s.U, m.K, m.G, m.Gv, _d)
     velocities!(g, s.V, s.σ, s.τ, m._ρ, ΔtV, _d, b)
